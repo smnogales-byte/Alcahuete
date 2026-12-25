@@ -40,6 +40,14 @@ npx prisma generate || {
   exit 1
 }
 
+# 1.1 Poner al día la base de cada negocio (guarda un respaldo antes de cambiar algo)
+npm run --silent db:actualizar || {
+  echo ""
+  echo "ERROR: No se pudo actualizar la base de datos. No se inició el programa."
+  read -r -p "Pulsa Enter para cerrar..."
+  exit 1
+}
+
 # Limpieza al salir (Ctrl+C)
 # set -m habilita grupos de procesos: cada servidor se lanza en su propio
 # grupo y al detener se mata TODO el árbol (npm + node) con kill -- -PGID.

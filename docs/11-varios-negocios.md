@@ -1,0 +1,38 @@
+# Varios negocios y panel de super administrador
+
+Alcahuete es la plataforma. Cada negocio tiene su dueño, sus empleados y una **base de datos propia**.
+
+## Quién entra y por dónde
+
+| Persona | Dirección | Con qué entra |
+|---|---|---|
+| Super administrador | `/panel` | Su usuario y su contraseña |
+| Dueño y empleados | `/` | Código del negocio, usuario y contraseña |
+
+- La primera vez, el usuario del panel es `superadmin` y su clave temporal queda en
+  `backend/clave-inicial-super-administrador.txt`, solo en el computador del programa. Al entrar se
+  crea la definitiva y el archivo se borra.
+- Si se olvida: `cd backend && npm run panel:recuperar` deja una clave temporal nueva en ese archivo.
+
+## Qué hace el super administrador
+
+Crea negocios (el dueño recibe una clave temporal), edita sus datos, los suspende o activa y cambia
+contraseñas. No ve ventas, clientes ni dinero. Si cambia una contraseña, el dueño recibe un aviso.
+
+## Qué hace el dueño
+
+Su negocio empieza vacío. Es administrador: crea bodegas, productos y empleados, y desde el menú de su
+usuario, en **Trabajar en**, elige Administración, Vender en una bodega, o Bodega e inventario.
+
+Orden para empezar: Bodegas → Bodega e inventario (producto) → Productos (precio) → Vender.
+
+## Cómo está hecho
+
+- `sandav_v13` es la base del primer negocio (`DATABASE_URL`). El panel usa `sandav_v13_panel` y cada
+  negocio nuevo una base `sandav_v13_neg_…`.
+- El negocio sale siempre de la sesión. `config/contexto.ts` lo guarda durante la petición y `prisma`
+  (`config/database.ts`) usa su base; sin negocio, falla.
+- Después de recibir archivos con multer hay que usar `volverAlNegocio`.
+- `npm run db:actualizar` pone al día todas las bases. Respalda antes de cambiar y se detiene si algo
+  se borraría. **No uses `prisma db push` directamente**: solo cambiaría una base.
+- Respaldar el programa es respaldar todas las bases `sandav_v13*` y la carpeta `backend/uploads`.

@@ -1,10 +1,31 @@
-# Registro de Cambios — Alcahuete V12
+# Registro de Cambios — Alcahuete
 
 > Carpeta donde se registran **todos los cambios** que se aplican al proyecto.
 > Cada cambio nuevo se agrega al inicio de la tabla con: fecha, quién lo pidió,
 > qué se hizo, archivos tocados y estado.
 
-## Último cambio: V12 — Gestión de Usuarios y Roles Dinámicos
+## Último cambio: 13.1.0 — Varios negocios y super administrador
+
+| Campo | Detalle |
+|-------|---------|
+| **Fecha** | 2026-12-25 |
+| **Solicitado por** | ALEJANDRO |
+| **Descripción** | Un solo programa para negocios de distintos dueños, con un panel que crea cada negocio y administra sus contraseñas. |
+
+- Panel en `/panel`: crear, editar, suspender y activar negocios, cambiar contraseñas y ver la actividad.
+- Cada negocio tiene su propia base de datos y se entra con código, usuario y contraseña.
+- El dueño trabaja en todas las áreas de su negocio: administración, ventas, bodega y contabilidad.
+- Productos de cualquier tipo: las pantallas muestran los datos que define cada negocio.
+- Aviso al dueño cuando se cambia una contraseña desde el panel.
+- Los comprobantes de pago se abren solo con sesión en su negocio.
+- El historial de ventas se actualiza al facturar, y se puede escribir la dirección de la foto de una variante nueva.
+- Vender un producto sin bodega asignada descuenta bien sus existencias.
+
+Detalles en `docs/11-varios-negocios.md`.
+
+---
+
+## V12 — Gestión de Usuarios y Roles Dinámicos
 
 | Campo | Detalle |
 |-------|---------|

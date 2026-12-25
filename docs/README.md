@@ -72,7 +72,8 @@ cd "Programa V12"
 # 2. Abrir navegador
 # → http://localhost:5174
 
-# 3. Login con: admin y la contraseña de ADMIN_INITIAL_PASSWORD (backend/.env)
+# 3. Login con: código del negocio (el primero es minegocio), admin y su contraseña
+#    El panel de super administrador está en /panel (ver 11-varios-negocios.md)
 # 4. Ir a "Usuarios" para crear más usuarios
 ```
 
@@ -90,4 +91,4 @@ cd "Programa V12"
 
 ---
 
-*Documentación generada el 2026-08-25 — Versión V12*
+*Documentación generada el 2026-08-25 — Versión V12. Actualizada para la 13.1.0 el 2026-12-25*
