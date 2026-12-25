@@ -1,7 +1,7 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useState, useEffect } from 'react';
-import { SESION_TERMINADA } from '@/lib/sesion';
+import { SESION_TERMINADA, TOKEN_PANEL } from '@/lib/sesion';
 
 export type UserRole = string;
 
@@ -13,7 +13,7 @@ export interface AuthUser {
   bodegaId?: string | null;
   bodega?: { id: string; nombre: string } | null;
   bodegas?: { id: string; nombre: string }[];
-  negocio?: { codigo: string; nombre: string };
+  negocio?: { nombre: string };
   debeCambiarClave?: boolean;
 }
 
@@ -26,7 +26,7 @@ interface RoleContextType {
   roleColor: string;
   isAuthenticated: boolean;
   /** Devuelve el mensaje de error, o null si entró. */
-  login: (negocio: string, username: string, password: string) => Promise<string | null>;
+  login: (username: string, password: string) => Promise<string | null>;
   logout: () => void;
   /** Por qué se cerró la sesión, para mostrarlo en la entrada. */
   aviso: string;
@@ -141,12 +141,12 @@ export function RoleProvider({ children }: { children: React.ReactNode }) {
     }
   }, [role, isAuthenticated]);
 
-  const login = async (negocio: string, username: string, password: string): Promise<string | null> => {
+  const login = async (username: string, password: string): Promise<string | null> => {
     try {
       const res = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ negocio, username, password }),
+        body: JSON.stringify({ username, password }),
       });
 
       if (!res.ok) {
@@ -156,10 +156,15 @@ export function RoleProvider({ children }: { children: React.ReactNode }) {
 
       const data = await res.json();
 
+      if (data.panel) {
+        localStorage.setItem(TOKEN_PANEL, data.token);
+        window.location.assign('/panel');
+        return null;
+      }
+
       localStorage.setItem('sandav_token', data.token);
       localStorage.setItem('sandav_user', JSON.stringify(data.user));
 
-      localStorage.setItem('alcahuete_negocio', data.user.negocio.codigo);
       if (!data.user.bodegas.some((b: { id: string }) => b.id === selectedBodegaId)) setActiveBodegaId(null);
 
       localStorage.removeItem(AREA);

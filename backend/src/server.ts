@@ -4,6 +4,7 @@ import { enNegocio } from "./config/database";
 import { prepararPanel } from "./config/panel";
 import { claveDeSesiones } from "./middleware/auth";
 import { authService } from "./services/auth.service";
+import { directorioService } from "./services/directorio.service";
 import { negocioService } from "./services/negocio.service";
 import { superAdminService } from "./services/superAdmin.service";
 
@@ -21,6 +22,7 @@ async function main() {
   const primero = await negocioService.porId("principal");
   if (primero) await enNegocio(primero, () => authService.seedAdmin());
   await superAdminService.crearInicial();
+  await directorioService.sincronizar();
 
   app.listen(PORT, () => {
     console.log(`✔ API Alcahuete escuchando en http://localhost:${PORT}`);

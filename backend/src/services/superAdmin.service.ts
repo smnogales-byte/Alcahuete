@@ -36,7 +36,7 @@ export const superAdminService = {
   },
 
   async porUsuario(username: string): Promise<SuperAdmin | null> {
-    const filas = await panelDb().$queryRaw<{ id: string }[]>`SELECT id FROM super_admins WHERE username = ${username}`;
+    const filas = await panelDb().$queryRaw<{ id: string }[]>`SELECT id FROM super_admins WHERE lower(username) = ${username.trim().toLowerCase()}`;
     return filas[0] ? this.porId(filas[0].id) : null;
   },
 

@@ -1,3 +1,4 @@
+export const TOKEN_PANEL = 'alcahuete_panel_token';
 export const SESION_TERMINADA = 'sesion-terminada';
 
 /** Avisa a la aplicación cuando el servidor cierra la sesión: negocio suspendido, clave cambiada o usuario desactivado. */

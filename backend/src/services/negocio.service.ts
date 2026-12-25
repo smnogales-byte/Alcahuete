@@ -2,6 +2,7 @@ import bcrypt from "bcryptjs";
 import { randomBytes, randomUUID } from "crypto";
 import { baseInicial, cerrarCliente, clienteDe } from "../config/database";
 import { Negocio, panelDb, validarNombreDeBase } from "../config/panel";
+import { directorioService } from "./directorio.service";
 import { aplicarEsquema } from "./esquema.service";
 import { generarClave } from "./superAdmin.service";
 
@@ -18,22 +19,12 @@ export const TIPOS: Record<string, string[]> = {
 
 const usos = new Map<string, number>();
 
-const SELECCION = `SELECT id, codigo, nombre, vende, dueno, dueno_usuario AS "duenoUsuario", telefono,
+const SELECCION = `SELECT id, nombre, vende, dueno, dueno_usuario AS "duenoUsuario", telefono,
   base_datos AS "baseDatos", activo, creado_en AS "creadoEn", ultimo_uso AS "ultimoUso" FROM negocios WHERE listo`;
-
-function revisarCodigo(valor: unknown): string {
-  const codigo = texto(valor, 30).toLowerCase();
-  if (!/^[a-z0-9-]{2,30}$/.test(codigo)) throw falla("El código lleva de 2 a 30 letras o números, sin espacios ni tildes.");
-  return codigo;
-}
 
 export const negocioService = {
   async porId(id: string): Promise<Negocio | null> {
     return (await panelDb().$queryRawUnsafe<Negocio[]>(`${SELECCION} AND id = $1`, id))[0] || null;
-  },
-
-  async porCodigo(codigo: string): Promise<Negocio | null> {
-    return (await panelDb().$queryRawUnsafe<Negocio[]>(`${SELECCION} AND codigo = $1`, codigo.trim().toLowerCase()))[0] || null;
   },
 
   async exigir(id: string): Promise<Negocio> {
@@ -82,19 +73,20 @@ export const negocioService = {
     const usuario = texto(datos.usuario, 40);
     const tipo = texto(datos.tipo) || "otro";
     if (!nombre) throw falla("Escribe el nombre del negocio.");
-    const codigo = revisarCodigo(datos.codigo);
     if (!dueno) throw falla("Escribe el nombre del dueño.");
     if (!/^\S{3,40}$/.test(usuario)) throw falla("El usuario del dueño lleva al menos 3 caracteres, sin espacios.");
     if (!(tipo in TIPOS)) throw falla("Elige el tipo de negocio.");
 
     const id = randomUUID();
     const base = validarNombreDeBase(`${baseInicial()}_neg_${randomBytes(4).toString("hex")}`);
-    // La fila reserva el código; el negocio no se ve hasta que su base está lista.
-    const reservado = await panelDb().$executeRaw`
-      INSERT INTO negocios (id, codigo, nombre, vende, dueno, dueno_usuario, telefono, base_datos, listo)
-      VALUES (${id}, ${codigo}, ${nombre}, ${texto(datos.vende)}, ${dueno}, ${usuario}, ${texto(datos.telefono, 30)}, ${base}, false)
-      ON CONFLICT DO NOTHING`;
-    if (reservado === 0) throw falla("Ese código ya lo usa otro negocio.");
+    // El negocio no se ve hasta que su base está lista.
+    await panelDb().$executeRaw`
+      INSERT INTO negocios (id, nombre, vende, dueno, dueno_usuario, telefono, base_datos, listo)
+      VALUES (${id}, ${nombre}, ${texto(datos.vende)}, ${dueno}, ${usuario}, ${texto(datos.telefono, 30)}, ${base}, false)`;
+    if (!(await directorioService.reservar(usuario, id))) {
+      await panelDb().$executeRaw`DELETE FROM negocios WHERE id = ${id} AND NOT listo`;
+      throw falla(`El usuario ${usuario} ya existe. Elige otro para el dueño.`);
+    }
 
     const servidor = clienteDe(baseInicial());
     let baseCreada = false;
@@ -110,7 +102,7 @@ export const negocioService = {
       await db.setting.create({ data: { key: "atributos_sugeridos", value: JSON.stringify(TIPOS[tipo]) } });
       await panelDb().$executeRaw`UPDATE negocios SET listo = true WHERE id = ${id}`;
       await this.anotar(quien, `Creó el negocio ${nombre}`, id);
-      return { id, nombre, codigo, dueno, usuario, clave };
+      return { id, nombre, dueno, usuario, clave };
     } catch (e) {
       console.error("Error creando negocio:", e);
       // Deshace solo lo que empezó aquí: la base recién creada no tiene datos de nadie.
@@ -127,12 +119,9 @@ export const negocioService = {
     const dueno = "dueno" in datos ? texto(datos.dueno) : actual.dueno;
     const vende = "vende" in datos ? texto(datos.vende) : actual.vende;
     const telefono = "telefono" in datos ? texto(datos.telefono, 30) : actual.telefono;
-    const codigo = "codigo" in datos ? revisarCodigo(datos.codigo) : actual.codigo;
     if (!nombre || !dueno) throw falla("El nombre del negocio y el del dueño son obligatorios.");
-    const otro = await panelDb().$queryRaw<unknown[]>`SELECT 1 FROM negocios WHERE codigo = ${codigo} AND id <> ${id}`;
-    if (otro.length > 0) throw falla("Ese código ya lo usa otro negocio.");
     await panelDb().$executeRaw`UPDATE negocios SET nombre = ${nombre}, dueno = ${dueno}, vende = ${vende},
-      telefono = ${telefono}, codigo = ${codigo} WHERE id = ${id}`;
+      telefono = ${telefono} WHERE id = ${id}`;
     await this.anotar(quien, `Cambió los datos de ${nombre}`, id);
   },
 

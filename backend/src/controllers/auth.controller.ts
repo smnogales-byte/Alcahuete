@@ -4,13 +4,13 @@ import { authService } from "../services/auth.service";
 export const authController = {
   async login(req: Request, res: Response) {
     try {
-      const { negocio, username, password } = req.body;
+      const { username, password } = req.body;
 
-      if (![negocio, username, password].every((v) => typeof v === "string" && v)) {
-        return res.status(400).json({ error: "Escribe el código del negocio, tu usuario y tu contraseña" });
+      if (![username, password].every((v) => typeof v === "string" && v)) {
+        return res.status(400).json({ error: "Escribe tu usuario y tu contraseña" });
       }
 
-      const result = await authService.login({ negocio, username, password });
+      const result = await authService.login({ username, password });
       res.json(result);
     } catch (e: any) {
       res.status(e.status || 401).json({ error: e.message });

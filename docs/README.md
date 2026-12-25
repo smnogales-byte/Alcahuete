@@ -72,8 +72,8 @@ cd "Programa V12"
 # 2. Abrir navegador
 # → http://localhost:5174
 
-# 3. Login con: código del negocio (el primero es minegocio), admin y su contraseña
-#    El panel de super administrador está en /panel (ver 11-varios-negocios.md)
+# 3. Login con: admin y su contraseña
+#    El super administrador entra por la misma pantalla (ver 11-varios-negocios.md)
 # 4. Ir a "Usuarios" para crear más usuarios
 ```
 

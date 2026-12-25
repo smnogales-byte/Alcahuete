@@ -1,5 +1,7 @@
 import { prisma } from "../config/database";
 import bcrypt from "bcryptjs";
+import { negocioActual } from "../config/contexto";
+import { directorioService } from "./directorio.service";
 
 interface CreateUserInput {
   username: string;
@@ -46,19 +48,17 @@ export const userService = {
   },
 
   async create(data: CreateUserInput) {
-    const existing = await prisma.user.findUnique({
-      where: { username: data.username },
-    });
-
-    if (existing) {
-      throw new Error("El nombre de usuario ya existe");
-    }
-
+    const { negocioId } = negocioActual();
+    const username = data.username.trim();
     const hashedPassword = await bcrypt.hash(data.password, 10);
+
+    if (!(await directorioService.reservar(username, negocioId))) {
+      throw new Error("Ese nombre de usuario ya existe. Prueba con otro.");
+    }
 
     const user = await prisma.user.create({
       data: {
-        username: data.username,
+        username,
         password: hashedPassword,
         nombre: data.nombre,
         rol: data.rol,
@@ -72,6 +72,9 @@ export const userService = {
           : {}),
       },
       select: userSelect,
+    }).catch(async (e) => {
+      await directorioService.liberar(username, negocioId);
+      throw e;
     });
 
     return user;
@@ -130,6 +133,7 @@ export const userService = {
 
     await prisma.userBodega.deleteMany({ where: { userId: id } });
     await prisma.user.delete({ where: { id } });
+    await directorioService.liberar(user.username, negocioActual().negocioId);
     return { success: true };
   },
 

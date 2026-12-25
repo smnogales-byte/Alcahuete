@@ -1,7 +1,6 @@
 import bcrypt from "bcryptjs";
 import { Request, Response, Router } from "express";
 import { generarTokenPanel, panelMiddleware } from "../middleware/auth";
-import { anotarFallo, olvidarFallos, revisarIntentos } from "../middleware/intentos";
 import { negocioService } from "../services/negocio.service";
 import { SuperAdmin, superAdminService } from "../services/superAdmin.service";
 
@@ -18,20 +17,6 @@ const responder = (tarea: (req: Request) => Promise<unknown>) => async (req: Req
 const falla = (mensaje: string, status: number) => Object.assign(new Error(mensaje), { status });
 const quien = (req: Request) => ((req as any).superAdmin as SuperAdmin).username;
 const visible = ({ id, username, nombre, debeCambiarClave }: SuperAdmin) => ({ id, username, nombre, debeCambiarClave });
-
-router.post("/login", responder(async (req) => {
-  const { username, password } = req.body;
-  if (typeof username !== "string" || typeof password !== "string") throw falla("Escribe tu usuario y tu contraseña", 400);
-  const cuenta = `panel|${username}`;
-  revisarIntentos(cuenta);
-  const admin = await superAdminService.porUsuario(username);
-  if (!admin || !(await bcrypt.compare(password, admin.password))) {
-    anotarFallo(cuenta);
-    throw falla("Usuario o contraseña incorrectos", 401);
-  }
-  olvidarFallos(cuenta);
-  return { token: generarTokenPanel({ id: admin.id, version: admin.sesionVersion }), admin: visible(admin) };
-}));
 
 router.use(panelMiddleware);
 

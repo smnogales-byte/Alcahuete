@@ -2,14 +2,12 @@
 
 Alcahuete es la plataforma. Cada negocio tiene su dueño, sus empleados y una **base de datos propia**.
 
-## Quién entra y por dónde
+## Cómo se entra
 
-| Persona | Dirección | Con qué entra |
-|---|---|---|
-| Super administrador | `/panel` | Su usuario y su contraseña |
-| Dueño y empleados | `/` | Código del negocio, usuario y contraseña |
+Todos entran por la misma pantalla, con usuario y contraseña. El sistema reconoce si es el super
+administrador o a qué negocio pertenece la persona. Por eso un usuario no se puede repetir en la plataforma.
 
-- La primera vez, el usuario del panel es `superadmin` y su clave temporal queda en
+- La primera vez, el super administrador es `superadmin` y su clave temporal queda en
   `backend/clave-inicial-super-administrador.txt`, solo en el computador del programa. Al entrar se
   crea la definitiva y el archivo se borra.
 - Si se olvida: `cd backend && npm run panel:recuperar` deja una clave temporal nueva en ese archivo.
@@ -32,6 +30,7 @@ Orden para empezar: Bodegas → Bodega e inventario (producto) → Productos (pr
   negocio nuevo una base `sandav_v13_neg_…`.
 - El negocio sale siempre de la sesión. `config/contexto.ts` lo guarda durante la petición y `prisma`
   (`config/database.ts`) usa su base; sin negocio, falla.
+- La tabla `usuarios` del panel dice a qué negocio pertenece cada usuario (`directorio.service.ts`).
 - Después de recibir archivos con multer hay que usar `volverAlNegocio`.
 - `npm run db:actualizar` pone al día todas las bases. Respalda antes de cambiar y se detiene si algo
   se borraría. **No uses `prisma db push` directamente**: solo cambiaría una base.

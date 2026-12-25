@@ -3,7 +3,6 @@ import { baseInicial, clienteDe, urlDeBase } from "./database";
 
 export interface Negocio {
   id: string;
-  codigo: string;
   nombre: string;
   vende: string;
   dueno: string;
@@ -38,10 +37,13 @@ export async function prepararPanel() {
   const db = panelDb();
   for (const sql of [
     `CREATE TABLE IF NOT EXISTS negocios (
-      id text PRIMARY KEY, codigo text NOT NULL UNIQUE, nombre text NOT NULL, vende text NOT NULL DEFAULT '',
+      id text PRIMARY KEY, nombre text NOT NULL, vende text NOT NULL DEFAULT '',
       dueno text NOT NULL DEFAULT '', dueno_usuario text NOT NULL DEFAULT '', telefono text NOT NULL DEFAULT '',
       base_datos text NOT NULL UNIQUE, activo boolean NOT NULL DEFAULT true, listo boolean NOT NULL DEFAULT true,
       creado_en timestamptz NOT NULL DEFAULT now(), ultimo_uso timestamptz)`,
+    // Directorio de la plataforma: cada usuario es único y dice a qué negocio pertenece.
+    `CREATE TABLE IF NOT EXISTS usuarios (usuario text PRIMARY KEY, negocio_id text NOT NULL REFERENCES negocios(id) ON DELETE CASCADE)`,
+    `ALTER TABLE negocios DROP COLUMN IF EXISTS codigo`,
     `CREATE TABLE IF NOT EXISTS super_admins (
       id text PRIMARY KEY, username text NOT NULL UNIQUE, nombre text NOT NULL, password text NOT NULL,
       debe_cambiar_clave boolean NOT NULL DEFAULT true, sesion_version integer NOT NULL DEFAULT 0)`,
@@ -56,8 +58,8 @@ export async function prepararPanel() {
     const admins = await inicial
       .$queryRaw<{ username: string; nombre: string }[]>`SELECT username, nombre FROM "User" WHERE rol = 'admin' ORDER BY "createdAt" LIMIT 1`
       .catch(() => []);
-    await db.$executeRaw`INSERT INTO negocios (id, codigo, nombre, dueno, dueno_usuario, base_datos)
-      VALUES ('principal', 'minegocio', 'Mi negocio', ${admins[0]?.nombre || "Administrador"}, ${admins[0]?.username || "admin"}, ${baseInicial()})
+    await db.$executeRaw`INSERT INTO negocios (id, nombre, dueno, dueno_usuario, base_datos)
+      VALUES ('principal', 'Mi negocio', ${admins[0]?.nombre || "Administrador"}, ${admins[0]?.username || "admin"}, ${baseInicial()})
       ON CONFLICT DO NOTHING`;
   }
 }

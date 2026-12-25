@@ -25,7 +25,7 @@ export interface AuthPayload {
   nombre: string;
   bodegaId: string | null;
   debeCambiarClave: boolean;
-  negocio: { codigo: string; nombre: string };
+  negocio: { nombre: string };
 }
 
 export const generateToken = (datos: Omit<TokenNegocio, "tipo">) =>
@@ -73,7 +73,7 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
       nombre: user.nombre,
       bodegaId: user.bodegaId,
       debeCambiarClave: user.debeCambiarClave,
-      negocio: { codigo: negocio.codigo, nombre: negocio.nombre },
+      negocio: { nombre: negocio.nombre },
     };
     (req as any).user = payload;
     (req as any).negocio = negocio;

@@ -12,8 +12,8 @@
 | **Solicitado por** | ALEJANDRO |
 | **Descripción** | Un solo programa para negocios de distintos dueños, con un panel que crea cada negocio y administra sus contraseñas. |
 
-- Panel en `/panel`: crear, editar, suspender y activar negocios, cambiar contraseñas y ver la actividad.
-- Cada negocio tiene su propia base de datos y se entra con código, usuario y contraseña.
+- Panel de super administrador: crear, editar, suspender y activar negocios, cambiar contraseñas y ver la actividad.
+- Cada negocio tiene su propia base de datos y todos entran por la misma pantalla, con usuario y contraseña.
 - El dueño trabaja en todas las áreas de su negocio: administración, ventas, bodega y contabilidad.
 - Productos de cualquier tipo: las pantallas muestran los datos que define cada negocio.
 - Aviso al dueño cuando se cambia una contraseña desde el panel.

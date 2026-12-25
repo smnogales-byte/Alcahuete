@@ -1,14 +1,20 @@
 import { prisma } from "../config/database";
 import bcrypt from "bcryptjs";
 import { clienteDe } from "../config/database";
-import { generateToken } from "../middleware/auth";
+import { generarTokenPanel, generateToken } from "../middleware/auth";
 import { anotarFallo, olvidarFallos, revisarIntentos } from "../middleware/intentos";
+import { directorioService } from "./directorio.service";
 import { negocioService } from "./negocio.service";
+import { superAdminService } from "./superAdmin.service";
 
 interface LoginInput {
-  negocio: string;
   username: string;
   password: string;
+}
+
+interface LoginPanel {
+  panel: true;
+  token: string;
 }
 
 interface LoginResponse {
@@ -19,7 +25,7 @@ interface LoginResponse {
     nombre: string;
     rol: string;
     debeCambiarClave: boolean;
-    negocio: { codigo: string; nombre: string };
+    negocio: { nombre: string };
     bodegaId: string | null;
     bodega: { id: string; nombre: string } | null;
     bodegas: { id: string; nombre: string }[];
@@ -27,13 +33,25 @@ interface LoginResponse {
 }
 
 export const authService = {
-  async login(data: LoginInput): Promise<LoginResponse> {
-    const cuenta = `${data.negocio.trim().toLowerCase()}|${data.username}`;
+  /** Una sola entrada: el usuario dice si es el super administrador o a qué negocio pertenece. */
+  async login(data: LoginInput): Promise<LoginResponse | LoginPanel> {
+    const cuenta = data.username.trim().toLowerCase();
     revisarIntentos(cuenta);
 
-    const negocio = await negocioService.porCodigo(data.negocio);
-    const user = negocio && await clienteDe(negocio.baseDatos).user.findUnique({
-      where: { username: data.username },
+    const superAdmin = await superAdminService.porUsuario(cuenta);
+    if (superAdmin) {
+      if (!(await bcrypt.compare(data.password, superAdmin.password))) {
+        anotarFallo(cuenta);
+        throw new Error("Usuario o contraseña incorrectos");
+      }
+      olvidarFallos(cuenta);
+      return { panel: true, token: generarTokenPanel({ id: superAdmin.id, version: superAdmin.sesionVersion }) };
+    }
+
+    const negocioId = await directorioService.negocioDe(cuenta);
+    const negocio = negocioId ? await negocioService.porId(negocioId) : null;
+    const user = negocio && await clienteDe(negocio.baseDatos).user.findFirst({
+      where: { username: { equals: data.username.trim().replace(/[\\%_]/g, "\\$&"), mode: "insensitive" } },
       include: {
         bodega: { select: { id: true, nombre: true } },
         bodegas: { include: { bodega: { select: { id: true, nombre: true } } } },
@@ -42,7 +60,7 @@ export const authService = {
 
     if (!negocio || !user || !(await bcrypt.compare(data.password, user.password))) {
       anotarFallo(cuenta);
-      throw new Error("Código, usuario o contraseña incorrectos");
+      throw new Error("Usuario o contraseña incorrectos");
     }
     olvidarFallos(cuenta);
 
@@ -72,7 +90,7 @@ export const authService = {
         nombre: user.nombre,
         rol: user.rol,
         debeCambiarClave: user.debeCambiarClave,
-        negocio: { codigo: negocio.codigo, nombre: negocio.nombre },
+        negocio: { nombre: negocio.nombre },
         bodegaId: user.bodegaId,
         bodega: user.bodega,
         bodegas: uniqueBodegas,
