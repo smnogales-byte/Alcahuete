@@ -1,8 +1,12 @@
 import { clienteDe } from "../config/database";
 import { panelDb } from "../config/panel";
 
-/** Todos entran por la misma pantalla: un usuario no se repite en ningún negocio, ni cambiando mayúsculas. */
-const normalizar = (usuario: string) => usuario.trim().toLowerCase();
+/**
+ * Todos entran por la misma pantalla, así que un usuario no se repite en ningún negocio.
+ * Mayúsculas, tildes y espacios no cuentan: "Medias Andinas" y "mediasandinas" son el mismo.
+ */
+export const normalizar = (usuario: string) =>
+  usuario.normalize("NFD").replace(/[\u0300-\u036f\s]/g, "").toLowerCase();
 
 export const directorioService = {
   async negocioDe(usuario: string): Promise<string | null> {

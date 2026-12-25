@@ -88,7 +88,11 @@ export default function TopBar({ onMenuToggle }: TopBarProps) {
   return (
     <header className="h-14 md:h-16 bg-white sticky top-0 z-40 px-4 lg:px-8 flex items-center justify-between ">
       <div className="flex items-center gap-3 min-w-0">
-        <p className="text-xl md:order-2 md:text-2xl font-semibold text-zinc-900 truncate">{currentSection}</p>
+        <div className="md:order-2 min-w-0">
+          <p className="text-xl md:text-2xl font-semibold text-zinc-900 truncate">{currentSection}</p>
+          {/* En computadora el nombre del negocio ya está en el menú lateral */}
+          {user?.negocio && <p className="lg:hidden text-xs text-zinc-500 truncate">{user.negocio.nombre}</p>}
+        </div>
         {/* Botón hamburguesa - solo visible en tablet */}
         <button
           onClick={onMenuToggle}

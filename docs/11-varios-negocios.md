@@ -7,6 +7,11 @@ Alcahuete es la plataforma. Cada negocio tiene su dueño, sus empleados y una **
 Todos entran por la misma pantalla, con usuario y contraseña. El sistema reconoce si es el super
 administrador o a qué negocio pertenece la persona. Por eso un usuario no se puede repetir en la plataforma.
 
+- El administrador de un negocio entra con **el nombre del negocio**. Si el negocio cambia de nombre, su
+  usuario también. El primer negocio conserva su usuario `admin`.
+- Los empleados entran con el usuario que les crea su administrador.
+- Mayúsculas, tildes y espacios del usuario no cuentan: `Medias Andinas` y `mediasandinas` son el mismo.
+
 - La primera vez, el super administrador es `superadmin` y su clave temporal queda en
   `backend/clave-inicial-super-administrador.txt`, solo en el computador del programa. Al entrar se
   crea la definitiva y el archivo se borra.
@@ -14,7 +19,7 @@ administrador o a qué negocio pertenece la persona. Por eso un usuario no se pu
 
 ## Qué hace el super administrador
 
-Crea negocios (el dueño recibe una clave temporal), edita sus datos, los suspende o activa y cambia
+Crea negocios con un nombre y una contraseña (que el dueño cambia al entrar), edita sus datos, los suspende o activa y cambia
 contraseñas. No ve ventas, clientes ni dinero. Si cambia una contraseña, el dueño recibe un aviso.
 
 ## Qué hace el dueño

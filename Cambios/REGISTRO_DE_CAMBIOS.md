@@ -4,7 +4,23 @@
 > Cada cambio nuevo se agrega al inicio de la tabla con: fecha, quién lo pidió,
 > qué se hizo, archivos tocados y estado.
 
-## Último cambio: 13.1.0 — Varios negocios y super administrador
+## Último cambio: 13.2.0 — Cada negocio entra con su nombre
+
+| Campo | Detalle |
+|-------|---------|
+| **Fecha** | 2026-12-25 |
+| **Solicitado por** | ALEJANDRO |
+| **Descripción** | El nombre del negocio es el usuario de su administrador. |
+
+- Para crear un negocio bastan su nombre y una contraseña; los datos del dueño son opcionales.
+- Si se cambia el nombre del negocio, su administrador entra con el nuevo.
+- Mayúsculas, tildes y espacios del usuario no cuentan al entrar.
+- El panel muestra con qué usuario entra cada quien.
+- En celular y tableta, el nombre del negocio se ve siempre arriba.
+
+---
+
+## 13.1.0 — Varios negocios y super administrador
 
 | Campo | Detalle |
 |-------|---------|

@@ -79,7 +79,7 @@ function Lista({ negocios, ir }: { negocios: Negocio[]; ir: (v: Vista) => void }
   const [filtro, setFiltro] = useState<'Todos' | 'Activos' | 'Suspendidos'>('Todos');
   const q = busca.trim().toLowerCase();
   const visibles = negocios.filter((n) => (filtro === 'Todos' || n.activo === (filtro === 'Activos'))
-    && `${n.nombre} ${n.dueno} ${n.vende}`.toLowerCase().includes(q));
+    && `${n.nombre} ${n.dueno} ${n.duenoUsuario} ${n.vende}`.toLowerCase().includes(q));
   const activos = negocios.filter((n) => n.activo).length;
   const suspendidos = negocios.length - activos;
   const columnas = 'md:grid md:grid-cols-[2.2fr_1.6fr_.8fr_1.1fr_100px_20px] md:gap-4 md:items-center';
@@ -102,7 +102,7 @@ function Lista({ negocios, ir }: { negocios: Negocio[]; ir: (v: Vista) => void }
       {visibles.map((n) => (
         <button key={n.id} type="button" onClick={() => ir({ en: 'negocio', id: n.id })} className={`relative w-full text-left border-t border-zinc-200 py-4 md:px-2 hover:bg-zinc-50 ${columnas}`}>
           <span className="block pr-28 md:pr-0"><span className="block font-semibold">{n.nombre}</span><span className="block text-sm text-zinc-500">{n.vende || 'Sin indicar qué vende'}</span></span>
-          <span className="block">{n.dueno}</span>
+          <span className="block"><span className="block">{n.dueno || 'Sin registrar'}</span><span className="block text-sm text-zinc-500">Entra con: <strong className="font-semibold text-zinc-900">{n.duenoUsuario}</strong></span></span>
           <span className="hidden md:block">{n.usuarios ?? '—'}</span>
           <span className="block text-sm text-zinc-500">{uso(n.ultimoUso)}</span>
           <span className="absolute right-0 top-4 md:static"><Estado activo={n.activo} /></span>
@@ -116,7 +116,20 @@ function Lista({ negocios, ir }: { negocios: Negocio[]; ir: (v: Vista) => void }
 
 type Datos = { nombre: string; vende: string; dueno: string; telefono: string };
 
-function CamposNegocio({ datos, cambiar }: { datos: Datos; cambiar: (c: Partial<Datos>) => void }) {
+type CamposProps = { datos: Datos; cambiar: (c: Partial<Datos>) => void };
+
+/** El administrador entra con el nombre del negocio, salvo en el primero, que ya tenía su usuario. */
+function CampoNombre({ datos, cambiar, usuario }: CamposProps & { usuario?: string }) {
+  const nombre = datos.nombre.trim().replace(/\s+/g, ' ');
+  return (
+    <label className="block text-sm text-zinc-500">Nombre del negocio
+      <input value={datos.nombre} placeholder="Ej: Sandav" autoComplete="off" maxLength={60} onChange={(e) => cambiar({ nombre: e.target.value })} className={`${campo} mt-2`} />
+      <span className="block mt-1">{usuario || nombre ? <>Su administrador entra con: <strong className="font-semibold text-zinc-900">{usuario || nombre}</strong></> : 'Con este nombre entra su administrador.'}</span>
+    </label>
+  );
+}
+
+function CamposOpcionales({ datos, cambiar }: CamposProps) {
   const entrada = (clave: keyof Datos, rotulo: string, ejemplo: string) => (
     <label className="block text-sm text-zinc-500">{rotulo}
       <input value={datos[clave]} placeholder={ejemplo} autoComplete="off" onChange={(e) => cambiar({ [clave]: e.target.value })} className={`${campo} mt-2`} />
@@ -124,9 +137,8 @@ function CamposNegocio({ datos, cambiar }: { datos: Datos; cambiar: (c: Partial<
   );
   return (
     <>
-      {entrada('nombre', 'Nombre del negocio', 'Ej: Medias Andinas')}
-      {entrada('vende', 'Qué vende', 'Ej: Medias')}
-      {entrada('dueno', 'Nombre del dueño', 'Ej: Luis Paredes')}
+      {entrada('vende', 'Qué vende (opcional)', 'Ej: Medias')}
+      {entrada('dueno', 'Nombre del dueño (opcional)', 'Ej: Luis Paredes')}
       {entrada('telefono', 'Teléfono (opcional)', 'Ej: 099 555 0102')}
     </>
   );
@@ -135,17 +147,16 @@ function CamposNegocio({ datos, cambiar }: { datos: Datos; cambiar: (c: Partial<
 function Nuevo({ ir, fallo }: { ir: (v: Vista) => void; fallo: (e: unknown) => string }) {
   const [datos, setDatos] = useState<Datos>({ nombre: '', vende: '', dueno: '', telefono: '' });
   const [tipo, setTipo] = useState('ropa');
-  const [usuario, setUsuario] = useState('');
+  const [clave, setClave] = useState('');
   const [error, setError] = useState('');
   const [creando, setCreando] = useState(false);
-  const cambiar = (c: Partial<Datos>) => setDatos((d) => ({ ...d, ...c }));
   const enviar = async (e: FormEvent) => {
     e.preventDefault();
     setCreando(true);
     setError('');
     try {
-      const r = await pedir<{ nombre: string; dueno: string; usuario: string; clave: string }>('/negocios', 'POST', { ...datos, tipo, usuario });
-      ir({ en: 'acceso', acceso: { titulo: `${r.nombre} ya está creado`, nombre: r.dueno, usuario: r.usuario, clave: r.clave } });
+      const r = await pedir<{ nombre: string; usuario: string }>('/negocios', 'POST', { ...datos, tipo, clave });
+      ir({ en: 'acceso', acceso: { titulo: `${r.nombre} ya está creado`, nombre: datos.dueno.trim() || 'su administrador', usuario: r.usuario, clave } });
     } catch (err) { setError(fallo(err)); setCreando(false); }
   };
   const pista = TIPOS.find((t) => t.id === tipo)?.pista;
@@ -154,10 +165,14 @@ function Nuevo({ ir, fallo }: { ir: (v: Vista) => void; fallo: (e: unknown) => s
       <Volver onClick={() => ir({ en: 'lista' })} />
       <h1 className="text-2xl font-semibold mt-1 mb-5">Nuevo negocio</h1>
       <div className="grid md:grid-cols-2 gap-x-6 gap-y-5">
-        <CamposNegocio datos={datos} cambiar={cambiar} />
-        <label className="block text-sm text-zinc-500">Usuario del dueño
-          <input value={usuario} placeholder="Ej: luis" autoComplete="off" autoCapitalize="none" spellCheck={false} onChange={(e) => setUsuario(e.target.value)} className={`${campo} mt-2`} />
-          <span className="block mt-1">Será el administrador de su negocio. No se puede repetir en otro.</span></label>
+        <CampoNombre datos={datos} cambiar={(c) => setDatos((d) => ({ ...d, ...c }))} />
+        <div className="text-sm text-zinc-500">
+          <label className="block">Contraseña
+            <input value={clave} onChange={(e) => setClave(e.target.value)} autoComplete="off" autoCapitalize="none" spellCheck={false} className={`${campo} mt-2`} /></label>
+          <span className="flex items-center justify-between gap-3 mt-1"><span>Al menos 8 caracteres. Al entrar creará la suya.</span>
+            <button type="button" onClick={() => setClave(claveAlAzar())} className="underline text-zinc-900 whitespace-nowrap py-1">Generar una</button></span>
+        </div>
+        <CamposOpcionales datos={datos} cambiar={(c) => setDatos((d) => ({ ...d, ...c }))} />
         <label className="block text-sm text-zinc-500">Tipo de negocio
           <select value={tipo} onChange={(e) => setTipo(e.target.value)} className={`${campo} mt-2`}>{TIPOS.map((t) => <option key={t.id} value={t.id}>{t.nombre}</option>)}</select>
           <span className="block mt-1">{pista ? `Sus productos empiezan con ${pista}. El dueño puede cambiarlo.` : 'El dueño define los datos de sus productos.'}</span></label>
@@ -175,12 +190,12 @@ function DatosDeAcceso({ acceso }: { acceso: Acceso }) {
   const [copiado, setCopiado] = useState('');
   const copiar = () => {
     // Fuera de localhost y sin conexión segura, el navegador no deja copiar.
-    const texto = `Usuario: ${acceso.usuario}\nContraseña temporal: ${acceso.clave}`;
+    const texto = `Usuario para entrar: ${acceso.usuario}\nContraseña temporal: ${acceso.clave}`;
     (navigator.clipboard?.writeText(texto) ?? Promise.reject()).then(() => setCopiado('Datos copiados'), () => setCopiado('No se pudo copiar. Selecciona los datos a mano.'));
   };
   return (
     <div className="border border-zinc-200 rounded-2xl p-5 my-4">
-      <dl className="space-y-2"><Dato nombre="Usuario">{acceso.usuario}</Dato><Dato nombre="Contraseña temporal">{acceso.clave}</Dato></dl>
+      <dl className="space-y-2"><Dato nombre="Usuario para entrar">{acceso.usuario}</Dato><Dato nombre="Contraseña temporal">{acceso.clave}</Dato></dl>
       <div className="flex flex-wrap items-center gap-3 mt-4"><button type="button" onClick={copiar} className={botonLinea}><Copy className="w-4 h-4" />Copiar datos</button><span role="status" className="text-sm text-zinc-500">{copiado}</span></div>
     </div>
   );
@@ -224,6 +239,7 @@ function CambiarClave({ negocio, usuario, onCerrar, fallo }: { negocio: Detalle;
 
 function Editar({ negocio, onCerrar, onListo, fallo }: { negocio: Detalle; onCerrar: () => void; onListo: () => void; fallo: (e: unknown) => string }) {
   const { nombre, vende, dueno, telefono } = negocio;
+  const sigueAlNombre = negocio.duenoUsuario === nombre;
   const [datos, setDatos] = useState<Datos>({ nombre, vende, dueno, telefono });
   const [error, setError] = useState('');
   const enviar = async (e: FormEvent) => {
@@ -233,7 +249,8 @@ function Editar({ negocio, onCerrar, onListo, fallo }: { negocio: Detalle; onCer
   return (
     <Ventana titulo="Editar datos" onCerrar={onCerrar}>
       <form onSubmit={enviar} className="space-y-4">
-        <CamposNegocio datos={datos} cambiar={(c) => setDatos((d) => ({ ...d, ...c }))} />
+        <CampoNombre datos={datos} cambiar={(c) => setDatos((d) => ({ ...d, ...c }))} usuario={sigueAlNombre ? undefined : negocio.duenoUsuario} />
+        <CamposOpcionales datos={datos} cambiar={(c) => setDatos((d) => ({ ...d, ...c }))} />
         {error && <p role="alert" className="text-rose-700 text-sm">{error}</p>}
         <div className="flex flex-wrap justify-end gap-3">
           <button type="button" onClick={onCerrar} className={`${botonLinea} !h-12`}>Cancelar</button><button type="submit" className={botonPrincipal}>Guardar</button>
@@ -258,7 +275,8 @@ function VerNegocio({ id, ir, fallo }: { id: string; ir: (v: Vista) => void; fal
     <>
       <Volver onClick={() => ir({ en: 'lista' })} />
       <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
-        <div><h1 className="text-2xl font-semibold">{n.nombre}</h1><Estado activo={n.activo} /></div>
+        <div><h1 className="text-2xl font-semibold">{n.nombre}</h1><Estado activo={n.activo} />
+          <p className="mt-1">Usuario para entrar: <strong className="font-semibold">{n.duenoUsuario}</strong></p></div>
         <button type="button" onClick={() => setVentana('estado')} className={n.activo ? `${botonLinea} !text-rose-700` : botonPrincipal}>{n.activo ? 'Suspender negocio' : 'Activar negocio'}</button>
       </div>
       {error && <p role="alert" className="text-rose-700 text-sm mb-4">{error}</p>}
@@ -266,13 +284,13 @@ function VerNegocio({ id, ir, fallo }: { id: string; ir: (v: Vista) => void; fal
         <section className="border border-zinc-200 rounded-2xl p-5"><h2 className="text-lg font-semibold mb-3">El negocio</h2>
           <dl className="space-y-2"><Dato nombre="Vende">{n.vende || 'Sin indicar'}</Dato><Dato nombre="Creado">{fecha(n.creadoEn)}</Dato><Dato nombre="Último uso">{uso(n.ultimoUso)}</Dato></dl></section>
         <section className="border border-zinc-200 rounded-2xl p-5"><h2 className="text-lg font-semibold mb-3">Su dueño</h2>
-          <dl className="space-y-2"><Dato nombre="Nombre">{n.dueno}</Dato><Dato nombre="Usuario">{n.duenoUsuario}</Dato><Dato nombre="Teléfono">{n.telefono || 'Sin registrar'}</Dato></dl>
+          <dl className="space-y-2"><Dato nombre="Nombre">{n.dueno || 'Sin registrar'}</Dato><Dato nombre="Usuario para entrar">{n.duenoUsuario}</Dato><Dato nombre="Teléfono">{n.telefono || 'Sin registrar'}</Dato></dl>
           <button type="button" onClick={() => setVentana('editar')} className={`${botonLinea} mt-4`}>Editar datos</button></section>
       </div>
       <section className="border border-zinc-200 rounded-2xl p-5 my-4"><h2 className="text-lg font-semibold mb-3">Usuarios y contraseñas</h2>
         {n.usuarios.map((u) => (
           <div key={u.id} className="flex flex-wrap items-center justify-between gap-3 py-3 border-t border-zinc-200">
-            <span><span className="block font-semibold">{u.nombre}</span><span className="block text-sm text-zinc-500">{u.username}, {ROLES[u.rol] || u.rol}{u.activo ? '' : ', desactivado'}</span></span>
+            <span><span className="block font-semibold">{u.nombre}</span><span className="block text-sm text-zinc-500">Entra con: {u.username}, {ROLES[u.rol] || u.rol}{u.activo ? '' : ', desactivado'}</span></span>
             <button type="button" aria-label={`Cambiar contraseña de ${u.nombre}`} onClick={() => setVentana(u)} className={botonLinea}>Cambiar contraseña</button>
           </div>
         ))}
@@ -401,7 +419,7 @@ export default function PanelPage() {
           {seccion(enNegocios, Store, 'Negocios', { en: 'lista' })}
           {seccion(!enNegocios, Clock, 'Actividad', { en: 'actividad' })}
         </nav>
-        <button type="button" onClick={() => setMiClave(true)} className="hidden md:flex items-center gap-3 h-11 px-4 text-sm text-zinc-500 mt-6"><KeyRound className="w-5 h-5" />Cambiar mi contraseña</button>
+        <button type="button" onClick={() => setMiClave(true)} className="hidden md:flex items-center gap-3 h-11 px-4 text-sm text-zinc-500 mt-6 whitespace-nowrap"><KeyRound className="w-5 h-5" />Cambiar mi contraseña</button>
         <button type="button" onClick={() => salir()} className="hidden md:flex items-center gap-3 h-11 px-4 text-sm text-zinc-500"><LogOut className="w-5 h-5" />Cerrar sesión</button>
       </aside>
       <main className="p-4 md:px-8 md:py-6 max-w-6xl w-full">

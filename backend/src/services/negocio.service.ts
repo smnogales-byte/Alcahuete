@@ -2,9 +2,8 @@ import bcrypt from "bcryptjs";
 import { randomBytes, randomUUID } from "crypto";
 import { baseInicial, cerrarCliente, clienteDe } from "../config/database";
 import { Negocio, panelDb, validarNombreDeBase } from "../config/panel";
-import { directorioService } from "./directorio.service";
+import { directorioService, normalizar } from "./directorio.service";
 import { aplicarEsquema } from "./esquema.service";
-import { generarClave } from "./superAdmin.service";
 
 const falla = (mensaje: string, status = 400) => Object.assign(new Error(mensaje), { status });
 const texto = (valor: unknown, maximo = 80) => (typeof valor === "string" ? valor.trim().slice(0, maximo) : "");
@@ -16,6 +15,12 @@ export const TIPOS: Record<string, string[]> = {
   perfumes: ["Marca", "Aroma", "Contenido"],
   otro: [],
 };
+
+const OCUPADO = "Ese nombre ya lo usa otro negocio u otro usuario. Escribe uno distinto.";
+
+function exigirNombre(nombre: string) {
+  if (normalizar(nombre).length < 3) throw falla("El nombre del negocio lleva al menos 3 letras.");
+}
 
 const usos = new Map<string, number>();
 
@@ -68,13 +73,12 @@ export const negocioService = {
   },
 
   async crear(datos: Record<string, unknown>, quien: string) {
-    const nombre = texto(datos.nombre);
+    const nombre = texto(datos.nombre, 60).replace(/\s+/g, " ");
     const dueno = texto(datos.dueno);
-    const usuario = texto(datos.usuario, 40);
     const tipo = texto(datos.tipo) || "otro";
-    if (!nombre) throw falla("Escribe el nombre del negocio.");
-    if (!dueno) throw falla("Escribe el nombre del dueño.");
-    if (!/^\S{3,40}$/.test(usuario)) throw falla("El usuario del dueño lleva al menos 3 caracteres, sin espacios.");
+    const { clave } = datos;
+    exigirNombre(nombre);
+    if (typeof clave !== "string" || clave.length < 8) throw falla("La contraseña lleva al menos 8 caracteres.");
     if (!(tipo in TIPOS)) throw falla("Elige el tipo de negocio.");
 
     const id = randomUUID();
@@ -82,10 +86,10 @@ export const negocioService = {
     // El negocio no se ve hasta que su base está lista.
     await panelDb().$executeRaw`
       INSERT INTO negocios (id, nombre, vende, dueno, dueno_usuario, telefono, base_datos, listo)
-      VALUES (${id}, ${nombre}, ${texto(datos.vende)}, ${dueno}, ${usuario}, ${texto(datos.telefono, 30)}, ${base}, false)`;
-    if (!(await directorioService.reservar(usuario, id))) {
+      VALUES (${id}, ${nombre}, ${texto(datos.vende)}, ${dueno}, ${nombre}, ${texto(datos.telefono, 30)}, ${base}, false)`;
+    if (!(await directorioService.reservar(nombre, id))) {
       await panelDb().$executeRaw`DELETE FROM negocios WHERE id = ${id} AND NOT listo`;
-      throw falla(`El usuario ${usuario} ya existe. Elige otro para el dueño.`);
+      throw falla(OCUPADO);
     }
 
     const servidor = clienteDe(baseInicial());
@@ -94,15 +98,14 @@ export const negocioService = {
       await servidor.$executeRawUnsafe(`CREATE DATABASE "${base}"`);
       baseCreada = true;
       await aplicarEsquema(base);
-      const clave = generarClave();
       const db = clienteDe(base);
       await db.user.create({
-        data: { username: usuario, nombre: dueno, rol: "admin", password: await bcrypt.hash(clave, 10), debeCambiarClave: true },
+        data: { username: nombre, nombre: dueno || nombre, rol: "admin", password: await bcrypt.hash(clave, 10), debeCambiarClave: true },
       });
       await db.setting.create({ data: { key: "atributos_sugeridos", value: JSON.stringify(TIPOS[tipo]) } });
       await panelDb().$executeRaw`UPDATE negocios SET listo = true WHERE id = ${id}`;
       await this.anotar(quien, `Creó el negocio ${nombre}`, id);
-      return { id, nombre, dueno, usuario, clave };
+      return { id, nombre, usuario: nombre };
     } catch (e) {
       console.error("Error creando negocio:", e);
       // Deshace solo lo que empezó aquí: la base recién creada no tiene datos de nadie.
@@ -115,14 +118,33 @@ export const negocioService = {
 
   async editar(id: string, datos: Record<string, unknown>, quien: string) {
     const actual = await this.exigir(id);
-    const nombre = "nombre" in datos ? texto(datos.nombre) : actual.nombre;
+    const nombre = "nombre" in datos ? texto(datos.nombre, 60).replace(/\s+/g, " ") : actual.nombre;
     const dueno = "dueno" in datos ? texto(datos.dueno) : actual.dueno;
     const vende = "vende" in datos ? texto(datos.vende) : actual.vende;
     const telefono = "telefono" in datos ? texto(datos.telefono, 30) : actual.telefono;
-    if (!nombre || !dueno) throw falla("El nombre del negocio y el del dueño son obligatorios.");
+    exigirNombre(nombre);
+    // El administrador entra con el nombre del negocio: si cambia uno, cambia el otro.
+    if (nombre !== actual.nombre && normalizar(actual.duenoUsuario) === normalizar(actual.nombre)) {
+      await this.usarNombreComoUsuario(actual, nombre);
+    }
     await panelDb().$executeRaw`UPDATE negocios SET nombre = ${nombre}, dueno = ${dueno}, vende = ${vende},
       telefono = ${telefono} WHERE id = ${id}`;
     await this.anotar(quien, `Cambió los datos de ${nombre}`, id);
+  },
+
+  /** El administrador del negocio pasa a entrar con este nombre. Su contraseña y sus datos no cambian. */
+  async usarNombreComoUsuario(negocio: Negocio, nombre: string) {
+    const anterior = negocio.duenoUsuario;
+    const mismo = normalizar(anterior) === normalizar(nombre);
+    if (!mismo && !(await directorioService.reservar(nombre, negocio.id))) throw falla(OCUPADO);
+    try {
+      await clienteDe(negocio.baseDatos).user.update({ where: { username: anterior }, data: { username: nombre } });
+    } catch (e) {
+      if (!mismo) await directorioService.liberar(nombre, negocio.id);
+      throw e;
+    }
+    await panelDb().$executeRaw`UPDATE negocios SET dueno_usuario = ${nombre} WHERE id = ${negocio.id}`;
+    if (!mismo) await directorioService.liberar(anterior, negocio.id);
   },
 
   async cambiarEstado(id: string, activo: boolean, quien: string) {

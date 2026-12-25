@@ -3,7 +3,7 @@ import bcrypt from "bcryptjs";
 import { clienteDe } from "../config/database";
 import { generarTokenPanel, generateToken } from "../middleware/auth";
 import { anotarFallo, olvidarFallos, revisarIntentos } from "../middleware/intentos";
-import { directorioService } from "./directorio.service";
+import { directorioService, normalizar } from "./directorio.service";
 import { negocioService } from "./negocio.service";
 import { superAdminService } from "./superAdmin.service";
 
@@ -35,7 +35,7 @@ interface LoginResponse {
 export const authService = {
   /** Una sola entrada: el usuario dice si es el super administrador o a qué negocio pertenece. */
   async login(data: LoginInput): Promise<LoginResponse | LoginPanel> {
-    const cuenta = data.username.trim().toLowerCase();
+    const cuenta = normalizar(data.username);
     revisarIntentos(cuenta);
 
     const superAdmin = await superAdminService.porUsuario(cuenta);
@@ -50,8 +50,11 @@ export const authService = {
 
     const negocioId = await directorioService.negocioDe(cuenta);
     const negocio = negocioId ? await negocioService.porId(negocioId) : null;
-    const user = negocio && await clienteDe(negocio.baseDatos).user.findFirst({
-      where: { username: { equals: data.username.trim().replace(/[\\%_]/g, "\\$&"), mode: "insensitive" } },
+    const db = negocio && clienteDe(negocio.baseDatos);
+    const usuarios = db ? await db.user.findMany({ select: { id: true, username: true } }) : [];
+    const encontrado = usuarios.find((u) => normalizar(u.username) === cuenta);
+    const user = db && encontrado && await db.user.findUnique({
+      where: { id: encontrado.id },
       include: {
         bodega: { select: { id: true, nombre: true } },
         bodegas: { include: { bodega: { select: { id: true, nombre: true } } } },

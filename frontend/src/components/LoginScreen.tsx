@@ -58,7 +58,7 @@ export default function LoginScreen() {
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 className="w-full bg-zinc-100 border border-transparent rounded-full py-3.5 pl-12 pr-4 text-zinc-900 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 focus:bg-white transition-all placeholder:text-zinc-400"
-                placeholder="Tu usuario"
+                placeholder="Nombre del negocio o tu usuario"
                 disabled={loading}
               />
             </div>

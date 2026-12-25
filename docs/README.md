@@ -91,4 +91,4 @@ cd "Programa V12"
 
 ---
 
-*Documentación generada el 2026-08-25 — Versión V12. Actualizada para la 13.1.0 el 2026-12-25*
+*Documentación generada el 2026-08-25 — Versión V12. Actualizada para la 13.2.0 el 2026-12-25*
