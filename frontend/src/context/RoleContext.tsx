@@ -1,6 +1,7 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useCallback, useContext, useState, useEffect } from 'react';
+import { SESION_TERMINADA } from '@/lib/sesion';
 
 export type UserRole = string;
 
@@ -12,16 +13,25 @@ export interface AuthUser {
   bodegaId?: string | null;
   bodega?: { id: string; nombre: string } | null;
   bodegas?: { id: string; nombre: string }[];
+  negocio?: { codigo: string; nombre: string };
+  debeCambiarClave?: boolean;
 }
 
 interface RoleContextType {
   role: UserRole;
   user: AuthUser | null;
-  setRole: (role: UserRole) => void;
+  /** El administrador puede trabajar en cualquier área de su negocio; su cuenta sigue siendo de administrador. */
+  cambiarArea: (area: UserRole) => void;
+  recargarBodegas: () => void;
   roleColor: string;
   isAuthenticated: boolean;
-  login: (username: string, password: string) => Promise<boolean>;
+  /** Devuelve el mensaje de error, o null si entró. */
+  login: (negocio: string, username: string, password: string) => Promise<string | null>;
   logout: () => void;
+  /** Por qué se cerró la sesión, para mostrarlo en la entrada. */
+  aviso: string;
+  /** Guarda la sesión nueva que entrega el servidor al cambiar la contraseña. */
+  renovarSesion: (token: string) => void;
   updateTheme: (color?: string) => void;
   themeUpdateCounter: number;
   activeBodegaId: string | null;
@@ -38,6 +48,11 @@ const ROLE_COLORS: Record<string, string> = {
   ventas: '#6B2060',
 };
 
+const AREA = 'alcahuete_area';
+
+/** Área donde trabaja la persona: la de su rol, o la que eligió si es administrador. */
+const areaDe = (rol: UserRole) => (rol === 'admin' && localStorage.getItem(AREA)) || rol;
+
 function getRoleColor(role: UserRole): string {
   return ROLE_COLORS[role] || '#1A5FB4';
 }
@@ -47,6 +62,7 @@ export function RoleProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(true);
+  const [aviso, setAviso] = useState('');
 
   useEffect(() => {
     const initAuth = async () => {
@@ -65,7 +81,7 @@ export function RoleProvider({ children }: { children: React.ReactNode }) {
             const data = await res.json();
             const freshUser = { ...parsedUser, ...data.user };
             setUser(freshUser);
-            setRoleState(freshUser.rol);
+            setRoleState(areaDe(freshUser.rol));
             setIsAuthenticated(true);
           } else {
             // Token expirado o revocado: limpiar sesión para volver al login
@@ -125,17 +141,17 @@ export function RoleProvider({ children }: { children: React.ReactNode }) {
     }
   }, [role, isAuthenticated]);
 
-  const login = async (username: string, password: string): Promise<boolean> => {
+  const login = async (negocio: string, username: string, password: string): Promise<string | null> => {
     try {
       const res = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, password }),
+        body: JSON.stringify({ negocio, username, password }),
       });
 
       if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.error || 'Credenciales inválidas');
+        const err = await res.json().catch(() => ({}));
+        return err.error || 'No se pudo entrar. Vuelve a intentarlo.';
       }
 
       const data = await res.json();
@@ -143,24 +159,25 @@ export function RoleProvider({ children }: { children: React.ReactNode }) {
       localStorage.setItem('sandav_token', data.token);
       localStorage.setItem('sandav_user', JSON.stringify(data.user));
 
+      localStorage.setItem('alcahuete_negocio', data.user.negocio.codigo);
+      if (!data.user.bodegas.some((b: { id: string }) => b.id === selectedBodegaId)) setActiveBodegaId(null);
+
+      localStorage.removeItem(AREA);
+      setAviso('');
       setUser(data.user);
       setRoleState(data.user.rol);
       setIsAuthenticated(true);
 
-      return true;
-    } catch (e: any) {
-      console.error('Error en login:', e.message);
-      return false;
+      return null;
+    } catch {
+      return 'Error de conexión con el servidor';
     }
   };
 
-  const setRole = (newRole: UserRole) => {
-    setRoleState(newRole);
-    if (user) {
-      const updatedUser = { ...user, rol: newRole };
-      setUser(updatedUser);
-      localStorage.setItem('sandav_user', JSON.stringify(updatedUser));
-    }
+  const cambiarArea = (area: UserRole) => {
+    if (user?.rol !== 'admin') return;
+    localStorage.setItem(AREA, area);
+    setRoleState(area);
   };
 
   const logout = () => {
@@ -169,12 +186,40 @@ export function RoleProvider({ children }: { children: React.ReactNode }) {
     setRoleState('bodega');
     localStorage.removeItem('sandav_token');
     localStorage.removeItem('sandav_user');
+    localStorage.removeItem(AREA);
+    setActiveBodegaId(null);
   };
+
+  const renovarSesion = (token: string) => {
+    localStorage.setItem('sandav_token', token);
+    if (!user) return;
+    const actualizado = { ...user, debeCambiarClave: false };
+    setUser(actualizado);
+    localStorage.setItem('sandav_user', JSON.stringify(actualizado));
+  };
+
+  useEffect(() => {
+    const alTerminar = (e: Event) => { logout(); setAviso((e as CustomEvent<string>).detail); };
+    window.addEventListener(SESION_TERMINADA, alTerminar);
+    return () => window.removeEventListener(SESION_TERMINADA, alTerminar);
+  }, []);
 
   const [themeUpdateCounter, setThemeUpdateCounter] = useState(0);
   const [selectedBodegaId, setSelectedBodegaId] = useState<string | null>(() => localStorage.getItem('sandav_active_bodega'));
 
-  const userBodegas = user?.bodegas || [];
+  // El administrador trabaja en todas las bodegas de su negocio, aunque no tenga una asignada.
+  const [todasLasBodegas, setTodasLasBodegas] = useState<{ id: string; nombre: string }[]>([]);
+  const adminId = user?.rol === 'admin' && !user.debeCambiarClave ? user.id : null;
+  const recargarBodegas = useCallback(() => {
+    if (!adminId) return setTodasLasBodegas([]);
+    fetch('/api/bodegas/all', { headers: { Authorization: `Bearer ${localStorage.getItem('sandav_token')}` } })
+      .then((res) => res.json())
+      .then((data) => setTodasLasBodegas(Array.isArray(data) ? data.map(({ id, nombre }) => ({ id, nombre })) : []))
+      .catch(() => {});
+  }, [adminId]);
+  useEffect(recargarBodegas, [recargarBodegas]);
+
+  const userBodegas = adminId ? todasLasBodegas : user?.bodegas || [];
 
   const activeBodegaId = selectedBodegaId || user?.bodegaId || userBodegas[0]?.id || null;
 
@@ -204,11 +249,14 @@ export function RoleProvider({ children }: { children: React.ReactNode }) {
     <RoleContext.Provider value={{
       role,
       user,
-      setRole,
+      cambiarArea,
+      recargarBodegas,
       roleColor: getRoleColor(role),
       isAuthenticated,
       login,
       logout,
+      aviso,
+      renovarSesion,
       updateTheme,
       themeUpdateCounter,
       activeBodegaId,

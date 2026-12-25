@@ -2,14 +2,15 @@
 
 import { useState } from 'react';
 import { useRole } from '@/context/RoleContext';
-import { Package, Lock, User, ArrowRight, AlertCircle, Loader2, Eye, EyeOff } from 'lucide-react';
+import { Package, Store, Lock, User, ArrowRight, AlertCircle, Loader2, Eye, EyeOff } from 'lucide-react';
 
 export default function LoginScreen() {
-  const { login } = useRole();
+  const { login, aviso } = useRole();
+  const [negocio, setNegocio] = useState(() => localStorage.getItem('alcahuete_negocio') || '');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(aviso);
   const [loading, setLoading] = useState(false);
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -17,14 +18,9 @@ export default function LoginScreen() {
     setError('');
     setLoading(true);
 
-    try {
-      const success = await login(username, password);
-      if (!success) {
-        setError('Usuario o contraseña incorrectos');
-      }
-    } catch {
-      setError('Error de conexión con el servidor');
-    } finally {
+    const fallo = await login(negocio.trim(), username.trim(), password);
+    if (fallo) {
+      setError(fallo);
       setLoading(false);
     }
   };
@@ -49,6 +45,26 @@ export default function LoginScreen() {
         )}
 
         <form onSubmit={handleLogin} className="space-y-6">
+          <div className="space-y-2">
+            <label className="text-sm text-zinc-500">Código del negocio</label>
+            <div className="relative">
+              <Store className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-zinc-400" />
+              <input
+                type="text"
+                aria-label="Código del negocio"
+                autoComplete="organization"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                value={negocio}
+                onChange={(e) => setNegocio(e.target.value)}
+                className="w-full bg-zinc-100 border border-transparent rounded-full py-3.5 pl-12 pr-4 text-zinc-900 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 focus:bg-white transition-all placeholder:text-zinc-400"
+                placeholder="El que te dio tu administrador"
+                disabled={loading}
+              />
+            </div>
+          </div>
+
           <div className="space-y-2">
             <label className="text-sm text-zinc-500">Usuario</label>
             <div className="relative">
@@ -116,6 +132,7 @@ export default function LoginScreen() {
           <p className="text-center text-xs text-zinc-400 font-semibold">
             Contacte al administrador para obtener acceso
           </p>
+          <a href="/panel" className="block text-center text-sm text-zinc-500 py-2">Entrar como super administrador</a>
         </form>
       </div>
     </div>

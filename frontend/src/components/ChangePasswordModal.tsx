@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Loader2 } from 'lucide-react';
+import { useRole } from '@/context/RoleContext';
 
 interface ChangePasswordModalProps {
   username: string;
@@ -15,6 +16,7 @@ const inputClass =
 const labelClass = 'text-xs font-black uppercase tracking-widest text-zinc-500 block mb-2';
 
 export default function ChangePasswordModal({ username, onClose, onSuccess }: ChangePasswordModalProps) {
+  const { renovarSesion } = useRole();
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [confirmNext, setConfirmNext] = useState('');
@@ -43,6 +45,7 @@ export default function ChangePasswordModal({ username, onClose, onSuccess }: Ch
         body: JSON.stringify({ currentPassword: current, newPassword: next }),
       });
       if (res.ok) {
+        renovarSesion((await res.json()).token);
         onSuccess();
       } else {
         const err = await res.json().catch(() => ({}));

@@ -11,18 +11,14 @@ export default defineConfig({
     },
   },
   server: {
-    port: 5174,
+    port: Number(process.env.PORT) || 5174,
     strictPort: true,
     host: true, // accesible desde otros equipos de la red
-    // El frontend usa rutas relativas (/api, /uploads); el proxy
+    // El frontend usa rutas relativas (/api); el proxy
     // las reenvía al backend (Express, puerto 4001).
     proxy: {
       "/api": {
-        target: "http://localhost:4001",
-        changeOrigin: true,
-      },
-      "/uploads": {
-        target: "http://localhost:4001",
+        target: process.env.API_URL || "http://localhost:4001",
         changeOrigin: true,
       },
     },

@@ -3,6 +3,8 @@
 import { Fragment, useState } from 'react';
 import { Camera, ChevronDown } from 'lucide-react';
 import { Product } from '@/lib/types';
+import { abrirComprobante } from '@/lib/sesion';
+import { columnasDe, datoDe, detalleDeVariante, varianteCoincide } from '@/lib/variantes';
 import {
   CartAction, CartBody, ClientLine, ClientSheet, Empty, PAGE_SIZE, PAYMENT_LABELS, Photo, Pill, PillRow, primaryButton, ProductRow,
   SALE_FILTERS, SearchBar, SharedPanel, Sheet, ShowMore, money, type SaleFilter, type VentasMovilProps,
@@ -23,7 +25,7 @@ function Vender(p: VentasMovilProps) {
     x.variants.length > 0
     && (!category || x.categoria === category)
     && (!onlyStock || x.variants.some((v) => p.stockOf(v) > 0))
-    && (!q || x.nombre.toLowerCase().includes(q) || x.variants.some((v) => v.sku.toLowerCase().includes(q))));
+    && (!q || x.nombre.toLowerCase().includes(q) || x.variants.some((v) => varianteCoincide(v, q))));
   const units = p.cart.reduce((n, i) => n + i.cantidad, 0);
   const pickClient = () => setClientOpen(true);
 
@@ -34,7 +36,7 @@ function Vender(p: VentasMovilProps) {
           <SearchBar
             value={p.search}
             onChange={p.setSearch}
-            placeholder="Buscar prenda, escribir o escanear SKU"
+            placeholder="Buscar producto, escribir o escanear SKU"
             action={<button type="button" onClick={p.openCamera} aria-label="Escanear con cámara" className="w-11 h-11 flex items-center justify-center text-zinc-600"><Camera className="w-5 h-5" /></button>}
           />
         </div>
@@ -119,7 +121,7 @@ function Historial({ sales, openPayment, openCreditNote }: VentasMovilProps) {
                           ))}
                           {s.payments?.map((x: any) => (
                             <p key={x.id} className="flex justify-between gap-3 text-green-700">
-                              <span>Abono del {new Date(x.fecha).toLocaleDateString()} {x.comprobanteUrl && <a href={x.comprobanteUrl} target="_blank" rel="noreferrer" className="underline ml-1">Comprobante</a>}</span>
+                              <span>Abono del {new Date(x.fecha).toLocaleDateString()} {x.comprobanteUrl && <button type="button" onClick={() => abrirComprobante(x.comprobanteUrl)} className="underline ml-1">Comprobante</button>}</span>
                               <span>{money(x.monto)}</span>
                             </p>
                           ))}
@@ -151,17 +153,20 @@ function Inventario({ products, bodegas, imagesOf }: VentasMovilProps) {
 
   const q = query.trim().toLowerCase();
   const matches = (p: Product) => !q || p.nombre.toLowerCase().includes(q) || p.categoria?.toLowerCase().includes(q)
-    || p.variants.some((v) => v.sku.toLowerCase().includes(q) || v.color?.toLowerCase().includes(q) || v.talla?.toLowerCase().includes(q)
+    || p.variants.some((v) => varianteCoincide(v, q)
       || v.bodegaStocks?.some((b: any) => b.bodega?.nombre?.toLowerCase().includes(q)));
   const rows = products.filter(matches).flatMap((p) => p.variants.map((v) => {
     const stocks = ((v.bodegaStocks || []) as any[]).filter((b) => b.stock > 0 && (!bodega || b.bodegaId === bodega));
     return { p, v, stocks, total: stocks.reduce((n, b) => n + b.stock, 0) };
   })).filter(({ v, stocks }) => (bodega ? stocks.length > 0 : (v.bodegaStocks || []).length > 0));
 
+  const columnas = columnasDe(products);
+  const enColumnas = columnas.length <= 3;
+
   return (
     <>
       <div className="flex items-center gap-6">
-        <div className="w-96"><SearchBar value={query} onChange={setQuery} placeholder="Buscar por nombre, SKU, color o talla" /></div>
+        <div className="w-96"><SearchBar value={query} onChange={setQuery} placeholder="Buscar por nombre, SKU o detalle" /></div>
         <PillRow>
           <Pill active={!bodega} onClick={() => setBodega(null)}>Todas</Pill>
           {bodegas.map((b) => <Pill key={b.id} active={bodega === b.id} onClick={() => setBodega(b.id)}>{b.nombre}</Pill>)}
@@ -169,7 +174,7 @@ function Inventario({ products, bodegas, imagesOf }: VentasMovilProps) {
       </div>
       <table className="w-full mt-4 text-left">
         <thead className="text-sm text-zinc-500 border-b border-zinc-200">
-          <tr><th className={th}>Producto</th><th className={th}>SKU</th><th className={th}>Color</th><th className={th}>Talla</th><th className={th}>Dónde está</th><th className={th}>Stock</th><th className="py-3 font-normal text-right">Precio</th></tr>
+          <tr><th className={th}>Producto</th><th className={th}>SKU</th>{enColumnas ? columnas.map((c) => <th key={c} className={th}>{c}</th>) : <th className={th}>Detalle</th>}<th className={th}>Dónde está</th><th className={th}>Stock</th><th className="py-3 font-normal text-right">Precio</th></tr>
         </thead>
         <tbody className="divide-y divide-zinc-200">
           {rows.slice(0, limit).map(({ p, v, stocks, total }) => {
@@ -178,15 +183,16 @@ function Inventario({ products, bodegas, imagesOf }: VentasMovilProps) {
               <tr key={v.id}>
                 <td className={td}>
                   <div className="flex items-center gap-4">
-                    <button type="button" aria-label={`Ver fotos de ${p.nombre}`} disabled={images.length === 0} onClick={() => setPhotos({ title: `${p.nombre} · ${v.color} ${v.talla}`, images })}>
+                    <button type="button" aria-label={`Ver fotos de ${p.nombre}`} disabled={images.length === 0} onClick={() => setPhotos({ title: [p.nombre, detalleDeVariante(v)].filter(Boolean).join(' · '), images })}>
                       <Photo src={images[0]} alt={p.nombre} className="w-14 h-14" />
                     </button>
                     {p.nombre}
                   </div>
                 </td>
                 <td className={`${td} text-sm text-zinc-500`}>{v.sku}</td>
-                <td className={`${td} text-zinc-600`}>{v.color}</td>
-                <td className={`${td} text-zinc-600`}>{v.talla}</td>
+                {enColumnas
+                  ? columnas.map((c) => <td key={c} className={`${td} text-zinc-600`}>{datoDe(v, c)}</td>)
+                  : <td className={`${td} text-zinc-600`}>{detalleDeVariante(v)}</td>}
                 <td className={`${td} text-sm text-zinc-500`}>{stocks.map((b) => `${b.bodega?.nombre}: ${b.stock}`).join(' · ') || 'Sin stock'}</td>
                 <td className={`${td} ${total <= 0 ? 'text-rose-600' : total <= v.stockMinimo ? 'text-amber-700' : 'text-zinc-600'}`}>
                   {total <= 0 ? 'Agotado' : `${total} unidades${total <= v.stockMinimo ? ', stock bajo' : ''}`}

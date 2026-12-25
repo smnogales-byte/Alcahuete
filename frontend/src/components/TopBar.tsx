@@ -4,7 +4,8 @@ import { useRole } from "@/context/RoleContext";
 import { User, Bell, ChevronDown, Menu, KeyRound, LogOut } from "lucide-react";
 import ChangePasswordModal from "@/components/ChangePasswordModal";
 import { useState, useEffect } from "react";
-import { Solicitud } from "@/lib/types";
+import { useNavigate } from "react-router-dom";
+import { AuditLog, Solicitud } from "@/lib/types";
 import { useNavItems } from "@/lib/useNavItems";
 
 interface TopBarProps {
@@ -12,8 +13,19 @@ interface TopBarProps {
 }
 
 export default function TopBar({ onMenuToggle }: TopBarProps) {
-  const { role, user, logout } = useRole();
+  const { role: area, user, logout, cambiarArea, recargarBodegas, userBodegas, activeBodegaId, setActiveBodegaId } = useRole();
+  const role = user?.rol || area;
+  const navigate = useNavigate();
+  const irA = (destino: string, bodegaId?: string) => {
+    setShowUserMenu(false);
+    if (bodegaId) setActiveBodegaId(bodegaId);
+    cambiarArea(destino);
+    // En Bodega se abre una bodega concreta: ahí están las acciones, el inventario general solo se consulta.
+    navigate(destino === 'bodega' ? `/?tab=inventario&bodega=${activeBodegaId}` : '/');
+  };
+  const opcionDeArea = 'w-full text-left px-4 py-3 rounded-xl text-sm hover:bg-primary/10 hover:text-primary transition-colors';
   const [solicitudes, setSolicitudes] = useState<Solicitud[]>([]);
+  const [avisos, setAvisos] = useState<AuditLog[]>([]);
   const [showNotifications, setShowNotifications] = useState(false);
   const [hidden, setHidden] = useState<string[]>([]);
   const [showUserMenu, setShowUserMenu] = useState(false);
@@ -33,14 +45,14 @@ export default function TopBar({ onMenuToggle }: TopBarProps) {
       try { setHidden(JSON.parse(savedHidden)); } catch { localStorage.removeItem(`hidden_notifs_${role}`); }
     }
 
-    const token = localStorage.getItem('sandav_token');
-    const headers = { Authorization: `Bearer ${token}` };
-
-    fetch('/api/solicitudes', { headers }).then(res => res.json()).then(data => { if (Array.isArray(data)) setSolicitudes(data); }).catch(() => {});
-    
-    const interval = setInterval(() => {
-       fetch('/api/solicitudes', { headers }).then(res => res.json()).then(data => { if (Array.isArray(data)) setSolicitudes(data); }).catch(() => {});
-    }, 15000);
+    // El token se lee en cada consulta: cambia cuando la persona cambia su contraseña.
+    const cargar = () => {
+      const headers = { Authorization: `Bearer ${localStorage.getItem('sandav_token')}` };
+      fetch('/api/solicitudes', { headers }).then(res => res.json()).then(data => { if (Array.isArray(data)) setSolicitudes(data); }).catch(() => {});
+      if (role === 'admin') fetch('/api/avisos', { headers }).then(res => res.json()).then(data => { if (Array.isArray(data)) setAvisos(data); }).catch(() => {});
+    };
+    cargar();
+    const interval = setInterval(cargar, 15000);
     return () => clearInterval(interval);
   }, [role]);
 
@@ -66,6 +78,9 @@ export default function TopBar({ onMenuToggle }: TopBarProps) {
       return roleMatch && (s.estado === 'aprobada' || s.estado === 'rechazada');
     }
   }).sort((a,b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime());
+
+  const avisosVisibles = role === 'admin' ? avisos.filter(a => !hidden.includes(a.id)) : [];
+  const pendientes = notifications.length + avisosVisibles.length;
 
   const activeItem = useNavItems().find((item) => item.isActive);
   const currentSection = activeItem?.short || activeItem?.name || 'Alcahuete';
@@ -93,10 +108,10 @@ export default function TopBar({ onMenuToggle }: TopBarProps) {
              className="relative p-3 md:p-2 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-100 transition-colors"
            >
              <Bell className="w-5 h-5" />
-             {notifications.length > 0 && <span className="absolute top-1 right-1.5 w-2 h-2 bg-red-500 rounded-full border-2 border-background animate-pulse" />}
-             {notifications.length > 0 && (
+             {pendientes > 0 && <span className="absolute top-1 right-1.5 w-2 h-2 bg-red-500 rounded-full border-2 border-background animate-pulse" />}
+             {pendientes > 0 && (
                <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-rose-500 text-[9px] font-semibold text-white">
-                 {notifications.length}
+                 {pendientes}
                </span>
              )}
            </button>
@@ -113,6 +128,19 @@ export default function TopBar({ onMenuToggle }: TopBarProps) {
                     {role === 'admin' ? 'Notificaciones (Pendientes)' : 'Estado de Solicitudes'}
                   </h4>
                   <div className="space-y-2 max-h-80 overflow-y-auto pr-2">
+                     {avisosVisibles.map(a => (
+                       <div key={a.id} className="p-3 bg-zinc-50 dark:bg-zinc-800/50 rounded-xl hover:bg-primary/5 transition-colors border-l-4 border-l-primary cursor-default relative">
+                          <button
+                            onClick={(e) => hideNotification(a.id, e)}
+                            className="absolute top-2 right-2 p-1 text-zinc-300 hover:text-rose-500 bg-white dark:bg-zinc-800 rounded-full shadow-sm transition-colors"
+                            title="Ocultar Notificación"
+                          >
+                             <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M6 18L18 6M6 6l12 12" /></svg>
+                          </button>
+                          <p className="text-[10px] font-black uppercase mb-1 text-primary">{a.accion}</p>
+                          <p className="text-xs font-bold leading-tight dark:text-zinc-300 pr-4">{a.detalles}</p>
+                       </div>
+                     ))}
                      {notifications.slice(0, 10).map(s => (
                        <div key={s.id} className={`p-3 bg-zinc-50 dark:bg-zinc-800/50 rounded-xl hover:bg-primary/5 transition-colors border-l-4 cursor-default relative ${
                           s.estado === 'pendiente' ? 'border-l-primary' : 
@@ -134,7 +162,7 @@ export default function TopBar({ onMenuToggle }: TopBarProps) {
                           <p className="text-xs font-bold leading-tight line-clamp-3 dark:text-zinc-300 pr-4">{s.detalles}</p>
                        </div>
                      ))}
-                     {notifications.length === 0 && (
+                     {pendientes === 0 && (
                        <p className="text-center text-[10px] font-bold text-zinc-400 py-4 italic">No hay notificaciones recientes</p>
                      )}
                   </div>
@@ -146,7 +174,7 @@ export default function TopBar({ onMenuToggle }: TopBarProps) {
         <div className="relative">
         <button
           type="button"
-          onClick={() => setShowUserMenu(!showUserMenu)}
+          onClick={() => { if (!showUserMenu) recargarBodegas(); setShowUserMenu(!showUserMenu); }}
           aria-label="Menú de usuario"
           aria-expanded={showUserMenu}
           className="flex items-center gap-1 md:gap-3 pl-1 border-zinc-200 dark:border-zinc-800 cursor-pointer group text-left"
@@ -163,7 +191,19 @@ export default function TopBar({ onMenuToggle }: TopBarProps) {
         {showUserMenu && (
           <>
             <div className="fixed inset-0 z-40" onClick={() => setShowUserMenu(false)} />
-            <div className="absolute top-full right-0 mt-2 w-60 bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-100 dark:border-zinc-800 shadow-2xl p-2 z-50">
+            <div className="absolute top-full right-0 mt-2 w-60 bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-100 dark:border-zinc-800 shadow-2xl p-2 z-50 max-h-[80dvh] overflow-y-auto">
+              {role === 'admin' && (
+                <div className="border-b border-zinc-100 dark:border-zinc-800 pb-2 mb-2">
+                  <p className="px-4 pt-2 pb-1 text-xs text-zinc-400">Trabajar en</p>
+                  <button type="button" onClick={() => irA('admin')} className={`${opcionDeArea} ${area === 'admin' ? 'font-semibold text-zinc-900' : 'text-zinc-700'}`}>Administración</button>
+                  {userBodegas.map((b) => (
+                    <button key={b.id} type="button" onClick={() => irA('ventas', b.id)} className={`${opcionDeArea} ${area === 'ventas' && activeBodegaId === b.id ? 'font-semibold text-zinc-900' : 'text-zinc-700'}`}>Vender en {b.nombre}</button>
+                  ))}
+                  {userBodegas.length > 0
+                    ? <button type="button" onClick={() => irA('bodega')} className={`${opcionDeArea} ${area === 'bodega' ? 'font-semibold text-zinc-900' : 'text-zinc-700'}`}>Bodega e inventario</button>
+                    : <p className="px-4 py-2 text-sm text-zinc-500">Para vender y manejar inventario, primero crea una bodega en Bodegas.</p>}
+                </div>
+              )}
               <button
                 type="button"
                 onClick={() => { setShowUserMenu(false); setPasswordChanged(false); setShowChangePassword(true); }}

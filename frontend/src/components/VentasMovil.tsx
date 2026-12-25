@@ -4,6 +4,8 @@ import React, { useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowLeft, Camera, Check, ChevronDown, ChevronRight, Image as ImageIcon, Loader2, Minus, Plus, Search, Trash2 } from 'lucide-react';
 import { Client, Product, Variant } from '@/lib/types';
+import { abrirComprobante } from '@/lib/sesion';
+import { detalleDeVariante, varianteCoincide } from '@/lib/variantes';
 
 type PaymentMethod = 'cash' | 'transfer' | 'credit';
 interface ClientTypeOption { id: string; label: string; discount: number }
@@ -177,7 +179,7 @@ export function ProductRow({ product, discountPct, stockOf, imagesOf, addToCart 
         <Photo src={imagesOf(variant)[0]} alt={product.nombre} className="w-28 h-28" />
         <div className="flex-1 min-w-0">
           <p className="text-base leading-snug">{product.nombre}</p>
-          <p className="text-sm text-zinc-500 mt-0.5">{variant.color} · Talla {variant.talla}{variant.tamano ? ` (${variant.tamano})` : ''}</p>
+          <p className="text-sm text-zinc-500 mt-0.5">{detalleDeVariante(variant)}</p>
           {discountPct > 0 && <p className="text-sm text-zinc-400 line-through mt-1">{money(variant.precioVenta)}</p>}
           <p className="mt-1">
             <span className="text-xl font-semibold text-green-700">{money(discounted)}</span>
@@ -191,7 +193,7 @@ export function ProductRow({ product, discountPct, stockOf, imagesOf, addToCart 
           <PillRow>
             {product.variants.map((v) => (
               <Pill key={v.id} active={v.id === variant.id} disabled={stockOf(v) <= 0} onClick={() => { setVariantId(v.id); setQty(0); }}>
-                {v.talla} · {v.color}
+                {detalleDeVariante(v) || v.sku}
               </Pill>
             ))}
           </PillRow>
@@ -373,7 +375,7 @@ function Vender(p: VentasMovilProps) {
     x.variants.length > 0
     && (!category || x.categoria === category)
     && (!onlyStock || x.variants.some((v) => p.stockOf(v) > 0))
-    && (!q || x.nombre.toLowerCase().includes(q) || x.variants.some((v) => v.sku.toLowerCase().includes(q))));
+    && (!q || x.nombre.toLowerCase().includes(q) || x.variants.some((v) => varianteCoincide(v, q))));
   const units = p.cart.reduce((n, i) => n + i.cantidad, 0);
 
   const addScannedSku = () => {
@@ -386,7 +388,7 @@ function Vender(p: VentasMovilProps) {
       <SearchBar
         value={p.search}
         onChange={p.setSearch}
-        placeholder="Buscar prenda o SKU"
+        placeholder="Buscar producto o SKU"
         onEnter={addScannedSku}
         action={<button type="button" onClick={p.openCamera} aria-label="Escanear con cámara" className="w-11 h-11 flex items-center justify-center text-zinc-600"><Camera className="w-5 h-5" /></button>}
       />
@@ -476,7 +478,7 @@ function Historial({ sales, openPayment, openCreditNote }: VentasMovilProps) {
                   ))}
                   {s.payments?.map((x: any) => (
                     <p key={x.id} className="flex justify-between gap-3 text-sm text-green-700">
-                      <span>Abono del {new Date(x.fecha).toLocaleDateString()} {x.comprobanteUrl && <a href={x.comprobanteUrl} target="_blank" rel="noreferrer" className="underline ml-1">Comprobante</a>}</span>
+                      <span>Abono del {new Date(x.fecha).toLocaleDateString()} {x.comprobanteUrl && <button type="button" onClick={() => abrirComprobante(x.comprobanteUrl)} className="underline ml-1">Comprobante</button>}</span>
                       <span>{money(x.monto)}</span>
                     </p>
                   ))}
@@ -507,7 +509,7 @@ function Inventario({ products, bodegas, imagesOf }: VentasMovilProps) {
   const q = query.trim().toLowerCase();
   // Misma búsqueda que en computadora: si coincide el producto o una variante, salen todas sus variantes
   const matches = (p: Product) => !q || p.nombre.toLowerCase().includes(q) || p.categoria?.toLowerCase().includes(q)
-    || p.variants.some((v) => v.sku.toLowerCase().includes(q) || v.color?.toLowerCase().includes(q) || v.talla?.toLowerCase().includes(q)
+    || p.variants.some((v) => varianteCoincide(v, q)
       || v.bodegaStocks?.some((b: any) => b.bodega?.nombre?.toLowerCase().includes(q)));
   const rows = products.filter(matches).flatMap((p) => p.variants.map((v) => {
     const stocks = ((v.bodegaStocks || []) as any[]).filter((b) => b.stock > 0 && (!bodega || b.bodegaId === bodega));
@@ -528,12 +530,12 @@ function Inventario({ products, bodegas, imagesOf }: VentasMovilProps) {
           const images = imagesOf(v);
           return (
             <li key={v.id} className="py-4 flex gap-4">
-              <button type="button" className="self-start" aria-label={`Ver fotos de ${p.nombre}`} disabled={images.length === 0} onClick={() => setPhotos({ title: `${p.nombre} · ${v.color} ${v.talla}`, images })}>
+              <button type="button" className="self-start" aria-label={`Ver fotos de ${p.nombre}`} disabled={images.length === 0} onClick={() => setPhotos({ title: [p.nombre, detalleDeVariante(v)].filter(Boolean).join(' · '), images })}>
                 <Photo src={images[0]} alt={p.nombre} className="w-20 h-20" />
               </button>
               <div className="flex-1 min-w-0">
                 <p className="leading-snug">{p.nombre}</p>
-                <p className="text-sm text-zinc-500">{v.color} · Talla {v.talla}</p>
+                <p className="text-sm text-zinc-500">{detalleDeVariante(v)}</p>
                 <p className="text-sm text-zinc-500 break-all">{v.sku}</p>
                 <p className="mt-1">
                   <span className="text-lg font-semibold text-green-700">{money(v.precioVenta)}</span>

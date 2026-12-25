@@ -6,6 +6,7 @@ import { useRole } from '@/context/RoleContext';
 import { api } from '@/services/api';
 import { Package, Plus, Search, Tag, DollarSign, Barcode, Printer, Download, ArrowUpRight, AlertTriangle, X, Save, Trash2, FileText, Clock, Image as ImageIcon, Warehouse, Edit2, Send, ArrowRightLeft, Bell, CheckCheck, CheckCircle } from 'lucide-react';
 import { Product, Variant, ProductAttribute } from '@/lib/types';
+import { columnasDe, datoDe, detalleDeVariante, varianteCoincide } from '@/lib/variantes';
 
 const COLOR_PALETTE = [
   { group: "BÁSICOS / NEUTROS", items: [
@@ -709,11 +710,25 @@ export default function BodegaDashboard() {
     }
   };
 
+  // Los datos sugeridos dependen del tipo de negocio; la persona los puede quitar o cambiar.
+  const sugerirAtributos = async () => {
+    try {
+      const res = await fetch('/api/settings', { headers: { Authorization: `Bearer ${localStorage.getItem('sandav_token')}` } });
+      const nombres = JSON.parse((await res.json()).atributos_sugeridos || '[]') as string[];
+      setNewProductAttributes(prev => prev.length > 0 ? prev : nombres.map(nombre => ({ nombre, tipo: 'texto', opciones: '', requerido: false })));
+    } catch { /* sin sugerencias, el formulario empieza vacío */ }
+  };
+
   const handleExportCSV = () => {
-    const rows = ["Producto,Genero,Tela,SKU,Color,Talla,Costo_Compra,Stock_Real,Stock_Minimo"];
+    const columnas = columnasDe(products);
+    const celda = (valor: unknown) => {
+      const texto = String(valor ?? '');
+      return /[",\n]/.test(texto) ? `"${texto.replace(/"/g, '""')}"` : texto;
+    };
+    const rows = [["Producto", "Genero", "Tela", "SKU", ...columnas, "Costo_Compra", "Stock_Real", "Stock_Minimo"].map(celda).join(",")];
     products.forEach(p => {
       p.variants.forEach(v => {
-        rows.push(`${p.nombre},${p.genero || 'N/A'},${p.tela || 'N/A'},${v.sku},${v.color || 'N/A'},${v.talla || 'N/A'},${v.costo},${v.stock},${v.stockMinimo}`);
+        rows.push([p.nombre, p.genero || 'N/A', p.tela || 'N/A', v.sku, ...columnas.map(c => datoDe(v, c) || 'N/A'), v.costo, v.stock, v.stockMinimo].map(celda).join(","));
       });
     });
     const blob = new Blob([rows.join("\n")], { type: "text/csv" });
@@ -763,9 +778,7 @@ export default function BodegaDashboard() {
       const filteredVariants = p.variants.filter(v => {
         const matchesSearch = !searchTerm || 
           p.nombre.toLowerCase().includes(searchTerm.toLowerCase()) || 
-          v.sku.toLowerCase().includes(searchTerm.toLowerCase()) ||
-          (v.color && v.color.toLowerCase().includes(searchTerm.toLowerCase())) ||
-          (v.talla && v.talla.toLowerCase().includes(searchTerm.toLowerCase())) ||
+          varianteCoincide(v, searchTerm.toLowerCase()) ||
           (currentTab === 'inventario' && !urlBodegaId && v.bodegaStocks?.some((bs: any) => 
             bs.bodega?.nombre?.toLowerCase().includes(searchTerm.toLowerCase())
           ));
@@ -790,8 +803,8 @@ export default function BodegaDashboard() {
           return true;
         })();
         
-        const matchesColor = filterColor === "Todos" || (v.color && v.color.toLowerCase().includes(filterColor.toLowerCase()));
-        const matchesTalla = filterTalla === "Todas" || v.talla === filterTalla;
+        const matchesColor = filterColor === "Todos" || datoDe(v, 'Color').toLowerCase().includes(filterColor.toLowerCase());
+        const matchesTalla = filterTalla === "Todas" || datoDe(v, 'Talla') === filterTalla;
         
         return matchesSearch && matchesStock && matchesColor && matchesTalla;
       });
@@ -801,6 +814,9 @@ export default function BodegaDashboard() {
       return { ...p, variants: filteredVariants };
     }).filter(p => p !== null) as Product[];
   }, [products, searchTerm, filterCategory, filterStockStatus, filterColor, filterTalla, filterBodega, urlBodegaId]);
+
+  const coloresUsados = products.flatMap(p => p.variants.map(v => datoDe(v, 'Color'))).filter(Boolean);
+  const tallasUsadas = products.flatMap(p => p.variants.map(v => datoDe(v, 'Talla'))).filter(Boolean);
 
   const handleMarkNotificationRead = async (notifId: string) => {
     const token = localStorage.getItem('sandav_token');
@@ -1019,6 +1035,7 @@ export default function BodegaDashboard() {
             onClick={() => {
               setIsProductModalOpen(!isProductModalOpen);
               if (!isProductModalOpen) {
+                if (newProductAttributes.length === 0) sugerirAtributos();
                 setNewProductStep(1);
                 setCreatedProductId(null);
                 setNewVariantRows([]);
@@ -1105,7 +1122,7 @@ export default function BodegaDashboard() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
                   <label className="text-[10px] font-black uppercase text-zinc-500 mb-2 block tracking-widest">Nombre del Producto</label>
-                  <input value={newProductName} onChange={(e) => setNewProductName(e.target.value)} className="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl px-4 py-3.5 text-sm font-bold focus:ring-2 focus:ring-primary outline-none transition-all" placeholder="Ej. Camiseta, Atún, Abrigo..." />
+                  <input value={newProductName} onChange={(e) => setNewProductName(e.target.value)} className="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl px-4 py-3.5 text-sm font-bold focus:ring-2 focus:ring-primary outline-none transition-all" placeholder="Ej. Camiseta, Zapato, Perfume..." />
                 </div>
                 <div>
                   <label className="text-[10px] font-black uppercase text-zinc-500 mb-2 block tracking-widest">Código Único de Referencia</label>
@@ -1216,7 +1233,7 @@ export default function BodegaDashboard() {
                             )}
                           </td>
                         ))}
-                        <td className="p-2"><input type="number" step="0.01" value={row.__imagen || ''} onChange={e => updateVariantRow(idx, '__imagen', e.target.value)} className="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl p-3 text-xs font-bold outline-none dark:text-white text-primary" placeholder="https://..." /></td>
+                        <td className="p-2"><input type="text" value={row.__imagen || ''} onChange={e => updateVariantRow(idx, '__imagen', e.target.value)} className="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl p-3 text-xs font-bold outline-none dark:text-white text-primary" placeholder="https://..." /></td>
                         <td className="p-2"><input type="number" value={row.__stock || ''} onChange={e => updateVariantRow(idx, '__stock', e.target.value)} className="w-full bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-300 dark:border-emerald-700 rounded-xl p-3 text-xs font-black text-emerald-600 dark:text-emerald-400 outline-none [&::-webkit-inner-spin-button]:appearance-none" placeholder="Stock" /></td>
                         <td className="p-2 text-center">
                           <button type="button" onClick={() => removeVariantRow(idx)} disabled={newVariantRows.length <= 1} className="p-2 hover:bg-rose-100 dark:hover:bg-rose-900/30 text-rose-500 rounded-xl transition-all disabled:opacity-30"><Trash2 className="w-4 h-4" /></button>
@@ -1582,9 +1599,9 @@ export default function BodegaDashboard() {
 
           <div className="space-y-12">
             {/* PANEL DE SELECCION RAPIDA (FILTROS POR CLIC) */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+            {(coloresUsados.length > 0 || tallasUsadas.length > 0) && <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
               {/* Filtro de Colores ( Chips ) */}
-              <div className="space-y-4">
+              {coloresUsados.length > 0 && <div className="space-y-4">
                 <h5 className="text-[10px] font-black uppercase text-zinc-400 tracking-widest flex items-center gap-2">
                   <Tag className="w-3.5 h-3.5" /> Selección por Color
                 </h5>
@@ -1595,7 +1612,7 @@ export default function BodegaDashboard() {
                   >
                     Todos
                   </button>
-                  {Array.from(new Set(products.flatMap(p => p.variants.map(v => v.color || 'Sin color'))))
+                  {Array.from(new Set(coloresUsados))
                     .sort()
                     .map(color => (
                       <button
@@ -1611,10 +1628,10 @@ export default function BodegaDashboard() {
                       </button>
                     ))}
                 </div>
-              </div>
+              </div>}
 
               {/* Filtro de Tallas ( Chips ) */}
-              <div className="space-y-4">
+              {tallasUsadas.length > 0 && <div className="space-y-4">
                 <h5 className="text-[10px] font-black uppercase text-zinc-400 tracking-widest flex items-center gap-2">
                   <Package className="w-3.5 h-3.5" /> Selección por Talla
                 </h5>
@@ -1625,7 +1642,7 @@ export default function BodegaDashboard() {
                   >
                     Todas
                   </button>
-                  {Array.from(new Set(products.flatMap(p => p.variants.map(v => v.talla || 'Única'))))
+                  {Array.from(new Set(tallasUsadas))
                     .sort()
                     .map(talla => (
                       <button
@@ -1637,8 +1654,8 @@ export default function BodegaDashboard() {
                       </button>
                     ))}
                 </div>
-              </div>
-            </div>
+              </div>}
+            </div>}
 
             {filteredProducts.map(p => (
               <div key={p.id} className="border border-zinc-100 dark:border-zinc-800 rounded-2xl overflow-hidden shadow-sm">
@@ -1909,7 +1926,7 @@ export default function BodegaDashboard() {
                         <th className="px-4 py-3 w-10"></th>
                         <th className="px-4 py-3 text-[10px] font-black text-zinc-400 uppercase tracking-widest">Producto</th>
                         <th className="px-4 py-3 text-[10px] font-black text-zinc-400 uppercase tracking-widest">SKU</th>
-                        <th className="px-4 py-3 text-[10px] font-black text-zinc-400 uppercase tracking-widest">Color / Talla</th>
+                        <th className="px-4 py-3 text-[10px] font-black text-zinc-400 uppercase tracking-widest">Detalle</th>
                         {!bodegaId && <th className="px-4 py-3 text-[10px] font-black text-zinc-400 uppercase tracking-widest">Bodega Origen</th>}
                         <th className="px-4 py-3 text-[10px] font-black text-zinc-400 uppercase tracking-widest">Stock</th>
                         <th className="px-4 py-3 text-[10px] font-black text-zinc-400 uppercase tracking-widest">Cant. a enviar</th>
@@ -1919,7 +1936,7 @@ export default function BodegaDashboard() {
                       {transferProducts.flatMap(p => p.variants.map((v: any) => ({ ...v, productName: p.nombre }))).filter(v => {
                         if (!transferSearch.trim()) return true;
                         const q = transferSearch.toLowerCase();
-                        return v.productName.toLowerCase().includes(q) || v.sku.toLowerCase().includes(q) || (v.color && v.color.toLowerCase().includes(q)) || (v.talla && v.talla.toLowerCase().includes(q)) || (v.bodegaOrigenNombre && v.bodegaOrigenNombre.toLowerCase().includes(q));
+                        return v.productName.toLowerCase().includes(q) || varianteCoincide(v, q) || (v.bodegaOrigenNombre && v.bodegaOrigenNombre.toLowerCase().includes(q));
                       }).map(v => {
                         const bs = v.bodegaStocks?.find((s: any) => s.bodegaId === v.bodegaOrigenId);
                         const stock = bs ? bs.stock : 0;
@@ -1937,7 +1954,7 @@ export default function BodegaDashboard() {
                             </td>
                             <td className="px-4 py-3 font-black text-xs dark:text-white">{v.productName}</td>
                             <td className="px-4 py-3 font-mono font-bold text-[11px] text-zinc-500">{v.sku}</td>
-                            <td className="px-4 py-3 font-bold text-xs text-zinc-600 dark:text-zinc-300">{v.color?.split('(')[0].trim() || '—'} / {v.talla || '—'}</td>
+                            <td className="px-4 py-3 font-bold text-xs text-zinc-600 dark:text-zinc-300">{detalleDeVariante(v) || '—'}</td>
                             {!bodegaId && (
                               <td className="px-4 py-3">
                                 <span className="inline-block px-2 py-0.5 bg-blue-100 dark:bg-blue-500/10 text-blue-700 dark:text-blue-400 rounded-full text-[10px] font-black">{v.bodegaOrigenNombre}</span>
@@ -2077,7 +2094,7 @@ export default function BodegaDashboard() {
                   <tr className="bg-amber-50 dark:bg-amber-900/20">
                     <th className="px-6 py-3 text-[10px] font-black text-amber-600 uppercase tracking-widest">Producto</th>
                     <th className="px-6 py-3 text-[10px] font-black text-amber-600 uppercase tracking-widest">SKU</th>
-                    <th className="px-6 py-3 text-[10px] font-black text-amber-600 uppercase tracking-widest">Color / Talla</th>
+                    <th className="px-6 py-3 text-[10px] font-black text-amber-600 uppercase tracking-widest">Detalle</th>
                     <th className="px-6 py-3 text-[10px] font-black text-amber-600 uppercase tracking-widest text-center">Stock Actual</th>
                     <th className="px-6 py-3 text-[10px] font-black text-amber-600 uppercase tracking-widest text-center">Mínimo</th>
                     <th className="px-6 py-3 text-[10px] font-black text-amber-600 uppercase tracking-widest text-center">Estado</th>
@@ -2103,7 +2120,7 @@ export default function BodegaDashboard() {
                         <tr key={v.sku} className={`hover:bg-zinc-50 dark:hover:bg-zinc-800/50 transition-all ${isOutOfStock ? 'bg-rose-50/50 dark:bg-rose-500/5' : 'bg-amber-50/30 dark:bg-amber-500/5'}`}>
                           <td className="px-6 py-4 font-black dark:text-white text-sm">{v.productName}</td>
                           <td className="px-6 py-4 font-mono font-bold text-xs text-zinc-500">{v.sku}</td>
-                          <td className="px-6 py-4 font-bold text-xs text-zinc-600 dark:text-zinc-300">{v.color?.split('(')[0].trim() || '—'} / {v.talla || '—'}</td>
+                          <td className="px-6 py-4 font-bold text-xs text-zinc-600 dark:text-zinc-300">{detalleDeVariante(v) || '—'}</td>
                           <td className="px-6 py-4 text-center">
                             <span className={`font-black text-sm ${isOutOfStock ? 'text-rose-600' : 'text-amber-600'}`}>{stock}</span>
                           </td>

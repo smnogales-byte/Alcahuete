@@ -6,6 +6,7 @@ import { useRole } from '@/context/RoleContext';
 import { User, X, Camera } from 'lucide-react';
 import { Client, Product, Variant } from '@/lib/types';
 import { BrowserMultiFormatReader } from '@zxing/library';
+import { describirVariante } from '@/lib/variantes';
 import { useIsMobile } from '@/lib/useIsMobile';
 import VentasEscritorio from '@/components/VentasEscritorio';
 import VentasMovil from '@/components/VentasMovil';
@@ -15,9 +16,9 @@ import VentasMovil from '@/components/VentasMovil';
 export default function VentasDashboard() {
   const searchParams = useSearchParams();
   const activeTab = searchParams.get('tab') || 'pos';
-  const { user } = useRole();
+  const { user, activeBodegaId } = useRole();
   const isMobile = useIsMobile();
-  const bodegaId = user?.bodegaId;
+  const bodegaId = user?.rol === 'admin' ? activeBodegaId : user?.bodegaId;
 
   const [clients, setClients] = useState<Client[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
@@ -206,7 +207,7 @@ export default function VentasDashboard() {
             productId: p.id,
             nombre: p.nombre,
             sku: v.sku,
-            variante: `${v.color} - ${v.talla}${v.tamano ? ` (${v.tamano})` : ''}`,
+            variante: describirVariante(v),
             precio: v.precioVenta,
             cantidad: qty,
             maxStock: displayStock,
@@ -368,6 +369,7 @@ export default function VentasDashboard() {
        alert('✅ ¡Factura Electrónica Emitida y Stock Descontado Oficialmente!');
        setCart([]); 
        setSelectedClient(null);
+       fetchSales();
        if (bodegaId) {
          const token = localStorage.getItem('sandav_token');
           fetch(`/api/bodegas/${bodegaId}/products`, {
@@ -623,7 +625,7 @@ export default function VentasDashboard() {
                     <label className="text-[10px] font-black uppercase text-zinc-400 tracking-widest">Motivo de Devolución *</label>
                     <input 
                       required
-                      placeholder="Ej. Prenda con defecto de fábrica..."
+                      placeholder="Ej. Producto con defecto de fábrica..."
                       className="w-full p-4 bg-zinc-50 dark:bg-zinc-800 rounded-xl font-bold text-xs outline-none border border-zinc-100 dark:border-zinc-700"
                       value={creditNoteData.motivo}
                       onChange={e => setCreditNoteData({...creditNoteData, motivo: e.target.value})}
@@ -816,7 +818,7 @@ export default function VentasDashboard() {
                    <p className="absolute bottom-2 inset-x-0 text-center text-[9px] font-black text-white/70 uppercase tracking-widest">Apunta el código de barras a la cámara</p>
                  </div>
                  {cameraError && <p className="mt-3 text-xs font-bold text-red-500 text-center">❌ {cameraError}</p>}
-                 <p className="mt-2 text-[11px] font-bold text-zinc-500 text-center">Apunta la etiqueta de la prenda directamente frente al lente.</p>
+                 <p className="mt-2 text-[11px] font-bold text-zinc-500 text-center">Apunta la etiqueta del producto directamente frente al lente.</p>
                </div>
              </div>
            );

@@ -12,6 +12,7 @@ import {
 import { useState, useEffect, useMemo, Fragment } from 'react';
 import { useSearchParams } from '@/lib/useSearchParams';
 import { useRole } from '@/context/RoleContext';
+import { abrirComprobante } from '@/lib/sesion';
 import { api } from '@/services/api';
 
 function DateFilter({ start, end, onStart, onEnd }: { start: string, end: string, onStart: (v: string) => void, onEnd: (v: string) => void }) {
@@ -1076,9 +1077,9 @@ export default function ContabilidadDashboard() {
                                      <span className="text-zinc-400 font-black">{new Date(p.fecha).toLocaleDateString()}</span>
                                      <span className="font-black text-emerald-600">${p.monto.toLocaleString()}</span>
                                      {p.comprobanteUrl && (
-                                       <a href={p.comprobanteUrl} target="_blank" className="text-blue-500 hover:text-blue-600 flex items-center gap-1 font-black uppercase text-[7px] border-l border-zinc-200 pl-2">
+                                       <button type="button" onClick={() => abrirComprobante(p.comprobanteUrl)} className="text-blue-500 hover:text-blue-600 flex items-center gap-1 font-black uppercase text-[7px] border-l border-zinc-200 pl-2">
                                          <FileText size={8}/> Ver
-                                       </a>
+                                       </button>
                                      )}
                                    </div>
                                  ))}

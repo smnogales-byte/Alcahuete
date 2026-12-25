@@ -11,7 +11,7 @@ interface SidebarProps {
 }
 
 export default function Sidebar({ isOpen, onClose }: SidebarProps) {
-  const { role, userBodegas } = useRole();
+  const { role, user, userBodegas } = useRole();
   const items = useNavItems();
 
   return (
@@ -32,7 +32,10 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
       </button>
 
       <div className="flex-1 min-h-0 overflow-y-auto px-3 py-5 pt-16 lg:pt-5">
-        <h1 className="text-xl font-semibold mb-6 px-4 text-zinc-900">Alcahuete</h1>
+        <div className="mb-6 px-4">
+          <h1 className="text-xl font-semibold text-zinc-900">Alcahuete</h1>
+          {user?.negocio && <p className="text-sm text-zinc-500 truncate">{user.negocio.nombre}</p>}
+        </div>
 
         {role === 'bodega' && userBodegas.length > 0 && (
           <div className="mb-4 px-1">

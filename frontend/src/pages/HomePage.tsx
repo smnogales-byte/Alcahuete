@@ -6,11 +6,29 @@ import BodegaDashboard from "@/components/BodegaDashboard";
 import VentasDashboard from "@/components/VentasDashboard";
 import ContabilidadDashboard from "@/components/ContabilidadDashboard";
 import LoginScreen from "@/components/LoginScreen";
+import CrearClave from "@/components/CrearClave";
 
 export default function HomePage() {
-  const { role, isAuthenticated } = useRole();
+  const { role, user, isAuthenticated, logout, renovarSesion } = useRole();
 
   if (!isAuthenticated) return <LoginScreen />;
+
+  const guardarClave = async (clave: string) => {
+    try {
+      const res = await fetch("/api/auth/change-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${localStorage.getItem("sandav_token")}` },
+        body: JSON.stringify({ newPassword: clave }),
+      });
+      const datos = await res.json().catch(() => ({}));
+      if (!res.ok) return datos.error || "No se pudo guardar la contraseña";
+      renovarSesion(datos.token);
+      return null;
+    } catch {
+      return "Error de conexión con el servidor";
+    }
+  };
+  if (user?.debeCambiarClave) return <CrearClave onGuardar={guardarClave} onSalir={logout} />;
 
   const renderDashboard = () => {
     switch (role) {
