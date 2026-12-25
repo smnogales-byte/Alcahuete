@@ -5,6 +5,27 @@ export const clientService = {
     return prisma.client.findMany({ orderBy: { nombre: "asc" } });
   },
 
+  async findOrCreateConsumidorFinal() {
+    const existing = await prisma.client.findUnique({
+      where: { cedula: "9999999999999" },
+    });
+    if (existing) return existing;
+    return prisma.client.create({
+      data: {
+        nombre: "CONSUMIDOR FINAL",
+        segundoNombre: "",
+        apellidos: "CONSUMIDOR FINAL",
+        cedula: "9999999999999",
+        direccion: "Dirección Contribuyente General",
+        correo: "",
+        telefono: "",
+        tipo: "final",
+        descuentoExtra: 0,
+        creditoAprobado: false,
+      },
+    });
+  },
+
   create(data: {
     nombre: string;
     segundoNombre?: string;

@@ -1,29 +1,45 @@
 'use client';
 
 import { useRole } from "@/context/RoleContext";
-import { User, Bell, ChevronDown, Menu } from "lucide-react";
+import { User, Bell, ChevronDown, Menu, KeyRound, LogOut } from "lucide-react";
+import ChangePasswordModal from "@/components/ChangePasswordModal";
 import { useState, useEffect } from "react";
 import { Solicitud } from "@/lib/types";
+import { useNavItems } from "@/lib/useNavItems";
 
 interface TopBarProps {
   onMenuToggle: () => void;
 }
 
 export default function TopBar({ onMenuToggle }: TopBarProps) {
-  const { role, logout } = useRole();
+  const { role, user, logout } = useRole();
   const [solicitudes, setSolicitudes] = useState<Solicitud[]>([]);
   const [showNotifications, setShowNotifications] = useState(false);
   const [hidden, setHidden] = useState<string[]>([]);
+  const [showUserMenu, setShowUserMenu] = useState(false);
+  const [showChangePassword, setShowChangePassword] = useState(false);
+  const [passwordChanged, setPasswordChanged] = useState(false);
+
+  useEffect(() => {
+    if (!passwordChanged) return;
+    const timer = setTimeout(() => setPasswordChanged(false), 6000);
+    return () => clearTimeout(timer);
+  }, [passwordChanged]);
 
   useEffect(() => {
     // Cargar notificaciones ocultas del almacenamiento local
     const savedHidden = localStorage.getItem(`hidden_notifs_${role}`);
-    if (savedHidden) setHidden(JSON.parse(savedHidden));
+    if (savedHidden) {
+      try { setHidden(JSON.parse(savedHidden)); } catch { localStorage.removeItem(`hidden_notifs_${role}`); }
+    }
 
-    fetch('/api/solicitudes').then(res => res.json()).then(setSolicitudes);
+    const token = localStorage.getItem('sandav_token');
+    const headers = { Authorization: `Bearer ${token}` };
+
+    fetch('/api/solicitudes', { headers }).then(res => res.json()).then(data => { if (Array.isArray(data)) setSolicitudes(data); }).catch(() => {});
     
     const interval = setInterval(() => {
-       fetch('/api/solicitudes').then(res => res.json()).then(setSolicitudes);
+       fetch('/api/solicitudes', { headers }).then(res => res.json()).then(data => { if (Array.isArray(data)) setSolicitudes(data); }).catch(() => {});
     }, 15000);
     return () => clearInterval(interval);
   }, [role]);
@@ -51,49 +67,35 @@ export default function TopBar({ onMenuToggle }: TopBarProps) {
     }
   }).sort((a,b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime());
 
-  const roleLabel = {
-    admin: 'Administrador',
-    bodega: 'Bodega',
-    contabilidad: 'Contabilidad',
-    ventas: 'Ventas',
-  }[role];
+  const activeItem = useNavItems().find((item) => item.isActive);
+  const currentSection = activeItem?.short || activeItem?.name || 'Alcahuete';
 
   return (
-    <header className="h-16 lg:h-20 bg-background border-b border-zinc-200 dark:border-zinc-800 sticky top-0 z-40 px-4 lg:px-8 flex items-center justify-between shadow-sm transition-all duration-300">
-      <div className="flex items-center gap-3">
-        {/* Botón hamburguesa - solo visible en móvil/tablet */}
+    <header className="h-14 md:h-16 bg-white sticky top-0 z-40 px-4 lg:px-8 flex items-center justify-between ">
+      <div className="flex items-center gap-3 min-w-0">
+        <p className="text-xl md:order-2 md:text-2xl font-semibold text-zinc-900 truncate">{currentSection}</p>
+        {/* Botón hamburguesa - solo visible en tablet */}
         <button
           onClick={onMenuToggle}
-          className="lg:hidden p-2 rounded-xl bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-600 dark:text-zinc-400 transition-colors"
+          className="hidden md:block lg:hidden p-2 rounded-xl bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-600 dark:text-zinc-400 transition-colors"
           aria-label="Abrir menú"
         >
           <Menu className="w-5 h-5" />
         </button>
-        <span className="hidden md:inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-primary/10 text-primary border border-primary/20">
-          Rol: {roleLabel}
-        </span>
       </div>
 
-      <div className="flex items-center gap-8">
-        <div className="relative group">
-           <button 
-             onClick={logout}
-             className="flex items-center gap-2 px-4 py-2 bg-rose-500/10 text-rose-500 border border-rose-500/20 hover:bg-rose-500 hover:text-white rounded-xl text-[10px] font-black uppercase tracking-widest transition-all shadow-sm hover:shadow-lg hover:shadow-rose-500/20 active:scale-95 group"
-           >
-             <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className="group-hover:-translate-x-0.5 transition-transform"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
-             Cerrar Sesión
-           </button>
-        </div>
+      <div className="flex items-center gap-2 md:gap-4 flex-shrink-0">
 
         <div className="relative cursor-pointer">
            <button 
              onClick={() => setShowNotifications(!showNotifications)}
-             className="relative p-2 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-100 transition-colors"
+             aria-label="Notificaciones"
+             className="relative p-3 md:p-2 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-100 transition-colors"
            >
              <Bell className="w-5 h-5" />
              {notifications.length > 0 && <span className="absolute top-1 right-1.5 w-2 h-2 bg-red-500 rounded-full border-2 border-background animate-pulse" />}
              {notifications.length > 0 && (
-               <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-rose-500 text-[9px] font-black text-white shadow-lg">
+               <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-rose-500 text-[9px] font-semibold text-white">
                  {notifications.length}
                </span>
              )}
@@ -106,7 +108,7 @@ export default function TopBar({ onMenuToggle }: TopBarProps) {
                  className="fixed inset-0 z-40" 
                  onClick={() => setShowNotifications(false)} 
                />
-               <div className="absolute top-full right-0 mt-2 w-80 bg-white dark:bg-zinc-900 rounded-3xl border border-zinc-100 dark:border-zinc-800 shadow-2xl p-4 z-50 animate-in fade-in zoom-in-95 duration-200 origin-top-right">
+               <div className="fixed top-14 inset-x-4 md:absolute md:top-full md:inset-x-auto md:right-0 mt-2 md:w-80 bg-white dark:bg-zinc-900 rounded-3xl border border-zinc-100 dark:border-zinc-800 shadow-2xl p-4 z-50 animate-in fade-in zoom-in-95 duration-200 origin-top-right">
                   <h4 className="text-xs font-black uppercase tracking-widest text-zinc-400 mb-4 px-2">
                     {role === 'admin' ? 'Notificaciones (Pendientes)' : 'Estado de Solicitudes'}
                   </h4>
@@ -141,17 +143,64 @@ export default function TopBar({ onMenuToggle }: TopBarProps) {
            )}
         </div>
 
-        <div className="flex items-center gap-3 pl-4 border-l border-zinc-200 dark:border-zinc-800 cursor-pointer group">
-          <div className="w-10 h-10 rounded-full bg-zinc-200 dark:bg-zinc-800 flex items-center justify-center text-zinc-500 group-hover:bg-primary group-hover:text-primary-foreground transition-all duration-300">
+        <div className="relative">
+        <button
+          type="button"
+          onClick={() => setShowUserMenu(!showUserMenu)}
+          aria-label="Menú de usuario"
+          aria-expanded={showUserMenu}
+          className="flex items-center gap-1 md:gap-3 pl-1 border-zinc-200 dark:border-zinc-800 cursor-pointer group text-left"
+        >
+          <div className="w-10 h-10 rounded-full md:bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center text-zinc-500 group-hover:bg-primary group-hover:text-primary-foreground transition-all duration-300">
             <User className="w-6 h-6" />
           </div>
           <div className="hidden lg:block">
-            <p className="text-sm font-bold text-zinc-700 dark:text-zinc-200 leading-none">Usuario Alcahuete</p>
-            <p className="text-xs text-zinc-400 mt-1 capitalize">{roleLabel}</p>
+            <p className="text-sm text-zinc-900 leading-none">{user?.nombre || 'Usuario'}</p>
+            <p className="text-xs text-zinc-400 mt-1 capitalize">{user?.rol || role}</p>
           </div>
-          <ChevronDown className="w-4 h-4 text-zinc-400 group-hover:text-zinc-600 transition-colors" />
+          <ChevronDown className="hidden md:block w-4 h-4 text-zinc-400 group-hover:text-zinc-600 transition-colors" />
+        </button>
+        {showUserMenu && (
+          <>
+            <div className="fixed inset-0 z-40" onClick={() => setShowUserMenu(false)} />
+            <div className="absolute top-full right-0 mt-2 w-60 bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-100 dark:border-zinc-800 shadow-2xl p-2 z-50">
+              <button
+                type="button"
+                onClick={() => { setShowUserMenu(false); setPasswordChanged(false); setShowChangePassword(true); }}
+                className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm text-zinc-700 dark:text-zinc-200 hover:bg-primary/10 hover:text-primary transition-colors"
+              >
+                <KeyRound className="w-4 h-4" />
+                Cambiar contraseña
+              </button>
+              <button
+                type="button"
+                onClick={logout}
+                className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm text-rose-600 hover:bg-rose-50 transition-colors"
+              >
+                <LogOut className="w-4 h-4" />
+                Cerrar sesión
+              </button>
+            </div>
+          </>
+        )}
         </div>
       </div>
+
+      {showChangePassword && user && (
+        <ChangePasswordModal
+          username={user.username}
+          onClose={() => setShowChangePassword(false)}
+          onSuccess={() => { setShowChangePassword(false); setPasswordChanged(true); }}
+        />
+      )}
+      {passwordChanged && (
+        <div
+          role="status"
+          className="fixed top-20 inset-x-4 md:top-28 md:left-auto md:right-6 z-50 md:max-w-sm bg-emerald-50 border border-emerald-200 text-emerald-700 p-4 rounded-xl text-sm font-bold shadow-xl"
+        >
+          ✅ Su cambio de contraseña fue realizado con éxito
+        </div>
+      )}
     </header>
   );
 }

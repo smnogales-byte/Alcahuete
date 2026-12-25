@@ -1,0 +1,23 @@
+# Dependencias y archivos generados
+node_modules/
+dist/
+*.tsbuildinfo
+*.log
+.DS_Store
+
+# Contraseñas y configuración de cada computadora
+.env
+.env.*
+!.env.example
+
+# Datos del negocio
+backend/uploads/*
+!backend/uploads/.gitkeep
+*.dump
+*.sql
+*.zip
+Respaldos/
+capturas/
+
+# Repositorio antiguo que venía dentro del zip
+/Alcahuete/

@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./estilo-simple.css";
 
 /* El modo oscuro por preferencia del sistema se desactiva:
    `dark:` solo aplica si existe un ancestro con clase .dark (que nunca se usa).
@@ -6,6 +7,9 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
+  /* Barra inferior del celular (incluye el margen seguro del iPhone) */
+  --bottom-nav-height: calc(4rem + env(safe-area-inset-bottom));
+
   /* Paleta del logotipo Alcahuete: terracota/cobre sobre beige */
   --admin-blue: #925236;      /* cobre oscuro */
   --bodega-green: #9F6955;    /* terracota */
@@ -61,12 +65,12 @@ body {
 }
 
 /* Degradado premium en la gama cálida del logotipo (sin negro) */
-.premium-gradient {
+@utility premium-gradient {
   background: linear-gradient(135deg, var(--primary) 0%, #D7AE9C 100%);
 }
 
 /* Fondo decorativo del login y paneles */
-.login-background {
+@utility login-background {
   background:
     radial-gradient(at 12% 18%, rgba(var(--primary-rgb), 0.18) 0, transparent 45%),
     radial-gradient(at 88% 82%, rgba(var(--primary-rgb), 0.15) 0, transparent 45%),
@@ -78,6 +82,54 @@ body {
   width: 100%;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
+}
+
+/* Cualquier tabla más ancha que su caja se desliza a los lados en vez de cortarse */
+:has(> table) {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Filas de píldoras que se deslizan sin mostrar la barra */
+.sin-barra { scrollbar-width: none; }
+.sin-barra::-webkit-scrollbar { display: none; }
+
+/* Celular: fondo blanco, y los formularios compartidos con la computadora se aligeran */
+@media (max-width: 767px) {
+  :root { --background: #ffffff; }
+}
+
+/* Formularios de ventas, con el estilo simple en celular y computadora */
+.panel-simple > div {
+  margin: 0;
+  padding-inline: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.panel-simple > div > * { padding: 1rem; }
+.panel-simple > div > :first-child { background: transparent; }
+.panel-simple * { letter-spacing: normal; text-transform: none; font-style: normal; box-shadow: none; }
+.panel-simple .font-black { font-weight: 600; }
+.panel-simple .font-bold { font-weight: 400; }
+.panel-simple label { font-size: 0.875rem; opacity: 1; color: #71717a; }
+.panel-simple button[type="submit"] { background: var(--foreground); color: #fff; }
+
+@media (min-width: 768px) {
+  .panel-simple > div > * { padding: 0.75rem 1rem; }
+  .panel-simple > div { padding-block: 0; }
+  .panel-simple [class*="text-[9px]"], .panel-simple [class*="text-[10px]"], .panel-simple button, .panel-simple .text-xs { font-size: 0.875rem; }
+  .panel-simple label { font-weight: 400; }
+  .panel-simple h3, .panel-simple h3 span, .panel-simple h4 { color: var(--foreground); }
+  .panel-simple .justify-end button { border-radius: 9999px; }
+  .panel-simple .justify-end button.bg-primary { background: var(--foreground); }
+}
+
+/* Con letra menor a 16px, el iPhone hace zoom solo al tocar un campo */
+@media (max-width: 767px) {
+  input, select, textarea {
+    font-size: 16px;
+  }
 }
 
 /* Asegurar que las tablas no rompan el layout en móvil */

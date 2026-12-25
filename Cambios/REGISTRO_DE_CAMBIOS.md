@@ -1,10 +1,64 @@
-# Registro de Cambios — Alcahuete V11
+# Registro de Cambios — Alcahuete V12
 
 > Carpeta donde se registran **todos los cambios** que se aplican al proyecto.
 > Cada cambio nuevo se agrega al inicio de la tabla con: fecha, quién lo pidió,
 > qué se hizo, archivos tocados y estado.
 
-## Último cambio: V11 — Escáner de cámara en POS, panel lateral en Bodega y Consumidor Final sin descuento
+## Último cambio: V12 — Gestión de Usuarios y Roles Dinámicos
+
+| Campo | Detalle |
+|-------|---------|
+| **Fecha** | 2026-08-25 |
+| **Solicitado por** | Usuario |
+| **Descripción** | Implementación de autenticación real con JWT, gestión de usuarios desde el panel de administración, y roles dinámicos. El admin puede crear vendedores adicionales, bodegas separadas, personal de logística, y cualquier rol personalizado. |
+| **Estado** | ✅ Aplicado |
+
+**Cambios aplicados:**
+
+**Backend:**
+- Nuevo modelo `User` en Prisma (id, username, password hash, nombre, rol, activo, createdAt)
+- Nuevo middleware `auth.ts` con JWT (generateToken, verifyToken, authMiddleware, requireRole)
+- Nuevo servicio `auth.service.ts` — login con bcrypt + generación JWT + seed de admin
+- Nuevo servicio `user.service.ts` — CRUD completo de usuarios con hash de contraseñas
+- Nuevo controller `auth.controller.ts` — endpoints POST /api/auth/login, GET /api/auth/verify
+- Nuevo controller `users.controller.ts` — endpoints GET/POST/PATCH/DELETE /api/users
+- Rutas protegidas con middleware JWT y requireRole("admin") para gestión de usuarios
+- Seed automático del usuario admin al iniciar el servidor
+- Instalación de bcryptjs y jsonwebtoken
+
+**Frontend:**
+- `RoleContext.tsx` — Reescrito completamente: auth real contra backend, JWT en localStorage, usuario dinámico
+- `LoginScreen.tsx` — Login asíncrono contra backend, spinner de carga, sin pistas hardcodeadas
+- `Sidebar.tsx` — Roles dinámicos (soporta admin, ventas, bodega, contabilidad, logistica, cajero), tab "Usuarios" para admin
+- `TopBar.tsx` — Muestra nombre real del usuario desde el token JWT
+- `AdminDashboard.tsx` — Nuevo tab "Usuarios" con CRUD completo (crear, editar, activar/desactivar, eliminar)
+- `api.ts` — Funciones de auth y users con headers JWT automáticos
+
+**Archivos nuevos:**
+- `backend/src/middleware/auth.ts`
+- `backend/src/services/auth.service.ts`
+- `backend/src/services/user.service.ts`
+- `backend/src/controllers/auth.controller.ts`
+- `backend/src/controllers/users.controller.ts`
+
+**Roles soportados:**
+- `admin` — Control total + gestión de usuarios
+- `ventas` — POS y facturación
+- `bodega` — Inventario y productos
+- `contabilidad` — Finanzas y reportes
+- `logistica` — Inventario (variante de bodega)
+- `cajero` — POS (variante de ventas)
+- Personalizados — El admin puede crear cualquier rol
+
+**Pruebas:**
+- Prisma generate ✅
+- Prisma db push ✅ (tabla User creada)
+- npm install backend ✅
+- npm install frontend ✅
+
+---
+
+## Cambio anterior: V11 — Escáner de cámara en POS, panel lateral en Bodega y Consumidor Final sin descuento
 
 | Campo | Detalle |
 |-------|---------|

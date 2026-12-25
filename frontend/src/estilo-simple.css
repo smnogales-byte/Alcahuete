@@ -1,0 +1,108 @@
+/* Estilo simple para administrador, bodega y contabilidad.
+   Solo cambia el aspecto: se aplica desde DashboardLayout sobre las pantallas existentes. */
+
+.estilo-simple { color: var(--foreground); }
+.estilo-simple * { letter-spacing: normal; text-transform: none; font-style: normal; box-shadow: none; border-color: #e4e4e7; }
+
+/* Letra */
+.estilo-simple .font-black { font-weight: 600; }
+.estilo-simple .font-bold { font-weight: 500; }
+.estilo-simple :is([class*="text-[8px]"], [class*="text-[9px]"], [class*="text-[10px]"], [class*="text-[11px]"], .text-xs) { font-size: 0.875rem; line-height: 1.25rem; }
+.estilo-simple label { font-size: 0.875rem; font-weight: 400; color: #71717a; opacity: 1; }
+.estilo-simple :is(.text-zinc-400, .text-zinc-300) { color: #71717a; }
+.estilo-simple :is(h1, h2, h3, h4), .estilo-simple :is(h1, h2, h3, h4) span { font-weight: 600; font-size: 1.125rem; line-height: 1.5rem; color: var(--foreground); }
+.estilo-simple :is(p, span, td).text-primary { color: var(--foreground); }
+.estilo-simple :is(p, span, div, h2):is(.text-3xl, .text-4xl, .text-5xl, .text-6xl, .text-8xl) { font-size: 1.5rem; line-height: 2rem; }
+
+/* Separaciones */
+.estilo-simple .space-y-12 > :not(:last-child), .estilo-simple .space-y-10 > :not(:last-child) { margin-block-end: 1.5rem; }
+.estilo-simple :is(.gap-12, .gap-10, .gap-8) { gap: 1.25rem; }
+.estilo-simple :is(.mb-10, .mb-8) { margin-bottom: 1rem; }
+
+/* Tarjetas: línea fina, sin sombra ni relleno pesado */
+.estilo-simple :is(.rounded-3xl, [class*="rounded-[2"], [class*="rounded-[3"]) { border-radius: 1rem; }
+.estilo-simple :is(.glass-morphism, .border-2) { background-color: #fff; border: 1px solid #e4e4e7; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.estilo-simple :is(.p-12, .p-10, .p-8) { padding: 1.25rem; }
+.estilo-simple :is(.px-10, .px-8) { padding-inline: 1.25rem; }
+.estilo-simple .border-l-4 { border-left-width: 1px; border-left-color: #e4e4e7; background-color: #fff; }
+.estilo-simple div:is([class*="bg-amber-50"], [class*="bg-rose-50"], [class*="bg-emerald-50"], [class*="bg-blue-50"], [class*="bg-purple-50"], [class*="bg-violet-50"]):not([class*="bg-rose-500"], [class*="bg-amber-500"], [class*="bg-emerald-500"], [class*="bg-blue-500"]) { background-color: #fafafa; border-color: #e4e4e7; }
+
+/* Campos */
+.estilo-simple :is(input:not([type="checkbox"], [type="radio"], [type="file"]), select) { background-color: #f4f4f5; border: 1px solid transparent; border-radius: 9999px; font-size: 1rem; font-weight: 400; color: var(--foreground); min-height: 2.75rem; padding-block: 0.5rem; }
+.estilo-simple textarea { background-color: #f4f4f5; border: 1px solid transparent; border-radius: 1rem; font-size: 1rem; font-weight: 400; }
+
+/* Botones: uno principal en negro, el resto con línea */
+.estilo-simple button { font-size: 0.875rem; font-weight: 500; transform: none; }
+.estilo-simple button:is([class*="px-4"], [class*="px-5"], [class*="px-6"], [class*="px-8"], .flex-1, .w-full):not(.text-left) { border-radius: 9999px; min-height: 2.75rem; padding-block: 0.5rem; white-space: nowrap; }
+.estilo-simple button:is(.bg-primary, .premium-gradient, .bg-zinc-900, .bg-black, .bg-emerald-500, .bg-emerald-600, .bg-rose-600, .bg-amber-500, .bg-amber-600, .bg-blue-600, .bg-blue-500) { background: var(--foreground); color: #fff; border-color: var(--foreground); }
+
+/* Tablas */
+.estilo-simple th { font-size: 0.875rem; font-weight: 400; color: #71717a; padding: 0.625rem 0.75rem; }
+.estilo-simple td { padding: 0.75rem; }
+.estilo-simple td, .estilo-simple td :is(p, span, div) { font-family: inherit; }
+.estilo-simple thead tr { background: transparent; }
+
+/* Botones secundarios que antes eran de color */
+.estilo-simple button:is(.bg-rose-500, .bg-zinc-100, .bg-zinc-200) { background: #fff; color: var(--foreground); border: 1px solid #d4d4d8; }
+.estilo-simple td button:is([class*="p-1.5"], .p-2) { background: transparent; border: 0; color: #52525b; width: 2.25rem; height: 2.25rem; display: inline-flex; align-items: center; justify-content: center; margin: 0; }
+.estilo-simple button svg.text-primary { color: inherit; }
+
+/* Bloques de fondo oscuro o con degradado: pasan a tarjeta blanca */
+.estilo-simple div:is(.premium-gradient, .resumen-calculo) { background: #fff; color: var(--foreground); border: 1px solid #e4e4e7; min-height: 0; }
+.estilo-simple div:is(.premium-gradient, .resumen-calculo) :is(p, h2, h3, h4, span, div) { opacity: 1; }
+.estilo-simple div:is(.premium-gradient, .resumen-calculo) :is(p, h2, h3, h4, span):is([class*="text-white"], .text-primary, [class*="text-zinc-"]) { color: var(--foreground); }
+.estilo-simple div:is(.premium-gradient, .resumen-calculo) [class*="bg-white/"], .estilo-simple div:is(.premium-gradient, .resumen-calculo) [class*="bg-black/"] { background-color: #fafafa; border-color: transparent; }
+.estilo-simple div:is(.premium-gradient, .resumen-calculo) .text-emerald-400 { color: #059669; }
+.estilo-simple div:is(.premium-gradient, .resumen-calculo) .text-rose-400 { color: #e11d48; }
+.estilo-simple div:is(.premium-gradient, .resumen-calculo) .text-amber-400 { color: #b45309; }
+
+/* Adornos: iconos en cuadros de color y dibujos de fondo */
+.estilo-simple div:is(.w-10, .w-12, .w-14, .w-16):is(.h-10, .h-12, .h-14, .h-16):has(> svg:only-child) { display: none; }
+.estilo-simple .premium-gradient .w-8.h-8, .estilo-simple [class*="opacity-10"]:has(> svg), .estilo-simple [class*="opacity-5"]:has(> svg) { display: none; }
+.estilo-simple .tarjeta-dato { padding: 1rem; }
+.estilo-simple .tarjeta-dato .absolute, .estilo-simple .tarjeta-dato div:has(> svg.w-6) { display: none; }
+.estilo-simple .tarjeta-dato :is(.mt-8, .mt-6) { margin-top: 0.25rem; }
+.estilo-simple .tarjeta-dato p { margin-block: 0.125rem; opacity: 1; }
+
+/* Franjas de color en la cabecera de los formularios */
+.estilo-simple div:is([class*="bg-emerald-500/"], [class*="bg-rose-500/"], [class*="bg-blue-500/"], [class*="bg-amber-500/"], [class*="bg-primary/5"], [class*="bg-primary/10"]):not(.h-2, .h-3) { background-color: #fafafa; }
+.estilo-simple label { padding-inline: 0; margin-inline: 0; }
+.estilo-simple .border-dashed { border-width: 1px; }
+.estilo-simple :is(.text-violet-400, .text-violet-500, .text-violet-600, .text-blue-500, .text-blue-600):is(p, span, h4) { color: #71717a; }
+
+/* Etiquetas de rol y de tipo, sin color */
+.estilo-simple span:is([class*="bg-primary/"], [class*="bg-violet-"], [class*="bg-blue-"]) { background-color: #f4f4f5; color: #3f3f46; }
+
+@media (max-width: 767px) {
+  .estilo-simple :is(.p-12, .p-10, .p-8, .p-6, .p-5) { padding: 1rem; }
+  .estilo-simple table { min-width: 0; }
+  /* Los datos van de dos en dos y los títulos con botón pasan a otra línea si no caben */
+  .estilo-simple .grid:has(> .tarjeta-dato) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
+  .estilo-simple :is(.justify-between, .justify-end):has(> button, > div > button, > input, > div > input) { flex-wrap: wrap; row-gap: 0.75rem; }
+  .estilo-simple div:has(> input[type="date"]) { flex-wrap: wrap; }
+  /* Cada fila se lee como una ficha: dato a la derecha, nombre de la columna a la izquierda */
+  .estilo-simple thead { display: none; }
+  .estilo-simple :is(table, tbody) { display: block; }
+  .estilo-simple tr { display: block; padding-block: 0.75rem; }
+  .estilo-simple td { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.25rem 0; text-align: right; }
+  .estilo-simple td[colspan] { display: block; text-align: left; }
+  .estilo-simple td[data-columna]::before { content: attr(data-columna); color: #71717a; font-size: 0.875rem; font-weight: 400; flex-shrink: 0; }
+  /* Bodega: datos de dos en dos, botones que bajan de línea y etiquetas que no se parten */
+  .estilo-simple .flex.justify-end > .flex { flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; }
+  .estilo-simple .grid-cols-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .estilo-simple .flex:has(> span.rounded), .estilo-simple .flex:has(> span.rounded-md) { flex-wrap: wrap; }
+  .estilo-simple span:is(.rounded, .rounded-md, .rounded-full) { white-space: nowrap; }
+  .estilo-simple td { padding-inline: 0.75rem; flex-wrap: wrap; }
+  .estilo-simple .p-10 td, .estilo-simple .p-8 td, .estilo-simple .p-6 td { padding-inline: 0; }
+  .estilo-simple :is(input, select, textarea) { max-width: 100%; min-width: 0; }
+  .estilo-simple .flex:has(> input):has(> button) { flex-wrap: wrap; }
+  .estilo-simple button.flex-1 { white-space: normal; padding-inline: 0.75rem; }
+  .estilo-simple .flex.justify-end:has(.w-96) { position: relative; }
+  .estilo-simple .relative:has(> .w-96) { position: static; }
+  .estilo-simple .w-96 { inset: 3.25rem 0 auto; width: auto; }
+  /* Filas con varios botones o varios datos: bajan de línea en vez de salirse */
+  .estilo-simple .flex:not(button, label, .flex-col):has(> button + button), .estilo-simple .flex:has(> .flex > button + button) { flex-wrap: wrap; row-gap: 0.5rem; }
+  .estilo-simple .premium-gradient .justify-between, .estilo-simple .justify-between:has(input) { flex-wrap: wrap; row-gap: 0.25rem; }
+  .estilo-simple .justify-between > .flex:has(input) { flex-wrap: wrap; }
+  .estilo-simple span.rounded-full { white-space: normal; }
+}

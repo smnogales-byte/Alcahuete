@@ -2,35 +2,43 @@
 
 import { useState } from 'react';
 import { useRole } from '@/context/RoleContext';
-import { Package, Lock, User, ArrowRight, AlertCircle } from 'lucide-react';
+import { Package, Lock, User, ArrowRight, AlertCircle, Loader2, Eye, EyeOff } from 'lucide-react';
 
 export default function LoginScreen() {
   const { login } = useRole();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    const success = login(username, password);
-    if (!success) {
-      setError('Usuario o contraseña incorrectos');
+    setError('');
+    setLoading(true);
+
+    try {
+      const success = await login(username, password);
+      if (!success) {
+        setError('Usuario o contraseña incorrectos');
+      }
+    } catch {
+      setError('Error de conexión con el servidor');
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen login-background flex items-center justify-center p-4 relative overflow-hidden">
-      {/* Elementos decorativos suaves */}
-      <div className="absolute top-0 right-0 w-96 h-96 bg-primary/10 blur-[120px] rounded-full" />
-      <div className="absolute bottom-0 left-0 w-96 h-96 bg-emerald-400/10 blur-[120px] rounded-full" />
+    <div className="min-h-dvh bg-white flex items-center justify-center p-4 relative overflow-hidden">
 
-      <div className="bg-white/90 backdrop-blur-3xl border border-white/60 p-10 rounded-3xl w-full max-w-md relative z-10 shadow-2xl shadow-zinc-900/10">
-        <div className="flex flex-col items-center mb-10">
-          <div className="w-20 h-20 premium-gradient rounded-full flex items-center justify-center mb-6 shadow-lg shadow-primary/30">
-            <Package className="w-10 h-10 text-white" />
+      <div className="p-2 sm:p-10 border-white/60 rounded-3xl w-full max-w-md relative z-10">
+        <div className="flex flex-col items-center mb-7">
+          <div className="w-16 h-16 premium-gradient rounded-full flex items-center justify-center mb-4 shadow-lg shadow-primary/30">
+            <Package className="w-8 h-8 text-white" />
           </div>
-          <h1 className="text-3xl font-black text-zinc-900 tracking-tight">Alcahuete</h1>
-          <p className="text-zinc-400 font-bold tracking-widest text-xs uppercase mt-2">Acceso al Sistema V11</p>
+          <h1 className="text-2xl font-semibold text-zinc-900 tracking-tight">Alcahuete</h1>
+          <p className="text-zinc-500 text-sm mt-2">Acceso al Sistema V13</p>
         </div>
 
         {error && (
@@ -42,44 +50,71 @@ export default function LoginScreen() {
 
         <form onSubmit={handleLogin} className="space-y-6">
           <div className="space-y-2">
-            <label className="text-xs font-black text-zinc-500 uppercase tracking-widest">Usuario</label>
+            <label className="text-sm text-zinc-500">Usuario</label>
             <div className="relative">
               <User className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-zinc-400" />
               <input
                 type="text"
+                aria-label="Usuario"
+                autoComplete="username"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                className="w-full bg-zinc-50 border border-zinc-200 rounded-xl py-4 pl-12 pr-4 text-zinc-900 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 focus:bg-white transition-all font-bold placeholder:text-zinc-400"
-                placeholder="Ej: bodega"
+                className="w-full bg-zinc-100 border border-transparent rounded-full py-3.5 pl-12 pr-4 text-zinc-900 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 focus:bg-white transition-all placeholder:text-zinc-400"
+                placeholder="Tu usuario"
+                disabled={loading}
               />
             </div>
           </div>
 
           <div className="space-y-2">
-            <label className="text-xs font-black text-zinc-500 uppercase tracking-widest">Contraseña</label>
+            <label className="text-sm text-zinc-500">Contraseña</label>
             <div className="relative">
               <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-zinc-400" />
               <input
-                type="password"
+                type={showPassword ? "text" : "password"}
+                aria-label="Contraseña"
+                autoComplete="current-password"
+                autoCapitalize="none"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full bg-zinc-50 border border-zinc-200 rounded-xl py-4 pl-12 pr-4 text-zinc-900 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 focus:bg-white transition-all font-bold placeholder:text-zinc-400"
+                className="w-full bg-zinc-100 border border-transparent rounded-full py-3.5 pl-12 pr-14 text-zinc-900 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 focus:bg-white transition-all placeholder:text-zinc-400"
                 placeholder="••••••••"
+                disabled={loading}
               />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
+                className="absolute right-1 top-1/2 -translate-y-1/2 p-3 text-zinc-400 hover:text-zinc-600 transition-colors"
+              >
+                {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+              </button>
             </div>
           </div>
 
           <button
             type="submit"
-            className="w-full premium-gradient text-white font-black text-lg py-4 rounded-xl flex items-center justify-center gap-2 hover:opacity-90 hover:shadow-lg hover:shadow-primary/30 transition-all active:scale-[0.98] group"
+            disabled={loading}
+            className="w-full bg-foreground text-white font-semibold text-base py-3.5 rounded-full flex items-center justify-center gap-2 hover:opacity-90 hover:shadow-lg hover:shadow-primary/30 transition-all active:scale-[0.98] group disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            Iniciar Sesión
-            <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+            {loading ? (
+              <>
+                <Loader2 className="w-5 h-5 animate-spin" />
+                Iniciando sesión...
+              </>
+            ) : (
+              <>
+                Iniciar Sesión
+                <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+              </>
+            )}
           </button>
 
           <p className="text-center text-xs text-zinc-400 font-semibold">
-            Roles: <span className="text-zinc-500">admin</span> · <span className="text-zinc-500">bodega</span> ·{' '}
-            <span className="text-zinc-500">ventas</span> · <span className="text-zinc-500">conta</span>
+            Contacte al administrador para obtener acceso
           </p>
         </form>
       </div>

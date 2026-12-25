@@ -14,24 +14,36 @@ export interface CreateSaleInput {
   iva: number;
   metodo: string;
   items: SaleItemInput[];
+  bodegaId?: string;
+  vendedorId?: string;
 }
 
 export const saleService = {
   list() {
     return prisma.sale.findMany({
-      include: { client: true, items: true, payments: true },
+      include: {
+        client: true,
+        items: true,
+        payments: true,
+        bodega: { select: { id: true, nombre: true } },
+      },
       orderBy: { fecha: "desc" },
     });
   },
 
-  /**
-   * Registra la venta de forma atómica:
-   * 1. Captura el costo real de cada variante (costo histórico)
-   * 2. Crea la factura con sus items
-   * 3. Descuenta stock
-   * 4. Si está pagada, deposita en cuenta bancaria + movimiento
-   * 5. Registra log de auditoría
-   */
+  listByVendedor(vendedorId: string) {
+    return prisma.sale.findMany({
+      where: { vendedorId },
+      include: {
+        client: true,
+        items: true,
+        payments: true,
+        bodega: { select: { id: true, nombre: true } },
+      },
+      orderBy: { fecha: "desc" },
+    });
+  },
+
   async create(data: CreateSaleInput) {
     return prisma.$transaction(async (tx) => {
       const itemsConCosto: {
@@ -65,15 +77,47 @@ export const saleService = {
           iva: data.iva,
           metodo: data.metodo,
           estado: data.metodo === "credit" ? "PENDIENTE" : "PAGADO",
+          bodegaId: data.bodegaId || null,
+          vendedorId: data.vendedorId || null,
           items: { create: itemsConCosto },
         },
       });
 
       for (const item of data.items) {
-        await tx.variant.updateMany({
-          where: { sku: item.sku },
-          data: { stock: { decrement: item.cantidad } },
-        });
+        if (data.bodegaId) {
+          const variant = await tx.variant.findFirst({
+            where: { sku: item.sku },
+          });
+          if (variant) {
+            await tx.bodegaStock.upsert({
+              where: {
+                bodegaId_variantId: {
+                  bodegaId: data.bodegaId,
+                  variantId: variant.id,
+                },
+              },
+              update: { stock: { decrement: item.cantidad } },
+              create: {
+                bodegaId: data.bodegaId,
+                variantId: variant.id,
+                stock: 0,
+              },
+            });
+            const totalBodegaStock = await tx.bodegaStock.aggregate({
+              where: { variantId: variant.id },
+              _sum: { stock: true },
+            });
+            await tx.variant.update({
+              where: { id: variant.id },
+              data: { stock: totalBodegaStock._sum.stock || 0 },
+            });
+          }
+        } else {
+          await tx.variant.updateMany({
+            where: { sku: item.sku },
+            data: { stock: { decrement: item.cantidad } },
+          });
+        }
       }
 
       if (data.metodo !== "credit") {

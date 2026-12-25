@@ -1,7 +1,6 @@
 #!/bin/bash
-# Lanzador Alcahuete V11 (backend + frontend)
-# Igual que el lanzador anterior: sincroniza BD, levanta los servidores
-# y abre el navegador automáticamente.
+# Lanzador Alcahuete V13 (backend + frontend)
+# Sincroniza BD, levanta los servidores y abre el navegador automáticamente.
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 BACKEND="$ROOT/backend"
@@ -10,10 +9,20 @@ BACKEND_PORT=4001
 FRONTEND_PORT=5174
 
 echo "=========================================="
-echo "   Iniciando Alcahuete V11..."
+echo "   Iniciando Alcahuete V13..."
 echo "=========================================="
 
-# 0. Asegurar que PostgreSQL local esté corriendo (puerto 5433)
+# 0. Matar procesos anteriores que bloqueen los puertos
+for PORT in $BACKEND_PORT $FRONTEND_PORT; do
+  PIDS=$(lsof -ti :$PORT 2>/dev/null)
+  if [ -n "$PIDS" ]; then
+    echo "Limpiando procesos antiguos en puerto $PORT..."
+    echo "$PIDS" | xargs kill -9 2>/dev/null
+    sleep 1
+  fi
+done
+
+# 0.1 Asegurar que PostgreSQL local esté corriendo (puerto 5433)
 if ! pg_isready -h 127.0.0.1 -p 5433 >/dev/null 2>&1; then
   echo "Iniciando PostgreSQL local..."
   /opt/homebrew/opt/postgresql@16/bin/pg_ctl -D /opt/homebrew/var/postgresql@16 -l /tmp/pg16.log start
@@ -57,15 +66,32 @@ echo "Iniciando frontend en http://localhost:$FRONTEND_PORT ..."
 (cd "$FRONTEND" && npm run dev) &
 FRONTEND_PID=$!
 
-# 4. Esperar a que el frontend responda y abrir el navegador
+# 4. Esperar a que TANTO el backend COMO el frontend estén listos antes de abrir el navegador
 (
-  for i in $(seq 1 120); do
+  echo "Esperando que el backend esté listo..."
+  BACKEND_READY=false
+  for i in $(seq 1 60); do
+    if curl -s "http://localhost:$BACKEND_PORT/health" 2>/dev/null | grep -q '"status":"ok"'; then
+      BACKEND_READY=true
+      echo "✔ Backend listo en http://localhost:$BACKEND_PORT"
+      break
+    fi
+    sleep 0.5
+  done
+
+  if [ "$BACKEND_READY" = false ]; then
+    echo "⚠️ Advertencia: El backend tardó más de lo esperado en responder."
+  fi
+
+  echo "Esperando que el frontend esté listo..."
+  for i in $(seq 1 60); do
     if curl -s -o /dev/null "http://localhost:$FRONTEND_PORT"; then
+      echo "✔ Frontend listo en http://localhost:$FRONTEND_PORT"
       echo "Abriendo navegador en http://localhost:$FRONTEND_PORT ..."
       open "http://localhost:$FRONTEND_PORT"
       exit 0
     fi
-    sleep 1
+    sleep 0.5
   done
   echo "El frontend no respondió a tiempo. Revisa los logs."
 ) &

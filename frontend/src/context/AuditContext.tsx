@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { AuditLog } from '@/lib/types';
+import { api } from '@/services/api';
 
 interface AuditContextType {
   logs: AuditLog[];
@@ -17,11 +18,11 @@ export function AuditProvider({ children }: { children: React.ReactNode }) {
 
   const fetchLogs = async () => {
     try {
-      const res = await fetch('/api/audit');
-      const data = await res.json();
-      setLogs(data);
+      const data = await api.getAuditLogs();
+      setLogs(Array.isArray(data) ? data : []);
     } catch (err) {
       console.error("Failed to fetch logs", err);
+      setLogs([]);
     } finally {
       setLoading(false);
     }
@@ -33,13 +34,8 @@ export function AuditProvider({ children }: { children: React.ReactNode }) {
 
   const addLog = async (newLog: Omit<AuditLog, 'id' | 'fecha'>) => {
     try {
-      const res = await fetch('/api/audit', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(newLog),
-      });
-      const data = await res.json();
-      setLogs(prev => [data, ...prev]);
+      const data = await api.createAuditLog(newLog);
+      setLogs(prev => [data as AuditLog, ...prev]);
     } catch (err) {
       console.error("Failed to add log", err);
     }

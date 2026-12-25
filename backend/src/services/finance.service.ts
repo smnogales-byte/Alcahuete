@@ -12,7 +12,7 @@ export interface CreateExpenseInput {
 
 export const financeService = {
   /** Métricas financieras completas + datos de soporte. */
-  async summary() {
+  async summary(vendedorId?: string) {
     const [budgets, expenses, bankAccounts, debts, sales, accountsPayable] =
       await Promise.all([
         prisma.budget.findMany({
@@ -32,6 +32,7 @@ export const financeService = {
         }),
         prisma.debt.findMany({ orderBy: { dueDate: "asc" } }),
         prisma.sale.findMany({
+          where: vendedorId ? { vendedorId } : undefined,
           include: { items: true, client: true, payments: true },
           orderBy: { fecha: "desc" },
         }),
@@ -47,7 +48,8 @@ export const financeService = {
     );
     const porCobrar = salesPendientes.reduce((acc, s) => acc + s.total, 0);
     const porPagar = accountsPayable.reduce(
-      (acc, p) => (p.estado === "PENDIENTE" ? acc + p.monto : acc),
+      (acc, p) =>
+        p.estado !== "PAGADA" ? acc + (p.montoTotal || p.monto) : acc,
       0
     );
 
@@ -98,7 +100,7 @@ export const financeService = {
     const bankId = data.bankAccountId ? String(data.bankAccountId) : null;
 
     const budget = await prisma.budget.findFirst({
-      where: { area: data.area || "General" },
+      where: { area: data.area || "General", archived: false },
     });
 
     if (data.estado === "PENDIENTE_APROBACION") {
@@ -183,50 +185,134 @@ export const financeService = {
   /** Acciones de gestión financiera (presupuestos, deudas, cuentas por pagar). */
   async manage(action: string, payload: Record<string, any>) {
     switch (action) {
-      case "CREATE_BUDGET":
+      case "CREATE_BUDGET": {
+        const area = (payload.area || "").trim();
+        const limit = Number(payload.limit);
+        if (!area) throw new Error("El área es obligatoria.");
+        if (isNaN(limit) || limit <= 0) throw new Error("El límite debe ser un número mayor a 0.");
+        const existing = await prisma.budget.findFirst({ where: { area, mes: payload.mes || "" } });
+        if (existing) throw new Error(`Ya existe un presupuesto para "${area}" en ${payload.mes || "Sin período"}.`);
         return prisma.budget.create({
           data: {
-            area: payload.area,
+            area,
             mes: payload.mes || "",
-            limit: Number(payload.limit),
+            limit,
             spent: 0,
-            startDate: payload.startDate
-              ? new Date(payload.startDate)
-              : new Date(),
+            startDate: payload.startDate ? new Date(payload.startDate) : new Date(),
             endDate: payload.endDate ? new Date(payload.endDate) : new Date(),
           },
         });
+      }
 
-      case "CREATE_DEBT":
+      case "DELETE_BUDGET": {
+        const budget = await prisma.budget.findUnique({ where: { id: payload.budgetId } });
+        if (!budget) throw new Error("Presupuesto no encontrado");
+        return prisma.solicitud.create({
+          data: {
+            tipo: "eliminacion_presupuesto",
+            usuario: payload.usuario || "Contabilidad",
+            detalles: `Solicitud de eliminación del presupuesto "${budget.area}" (${budget.mes || "Sin período"}) — Límite: $${budget.limit.toLocaleString()}, Gastado: $${budget.spent.toLocaleString()}`,
+            valorAfectado: JSON.stringify({ budgetId: budget.id }),
+            estado: "pendiente",
+          },
+        });
+      }
+
+      case "CONFIRM_DELETE_BUDGET": {
+        const bDel = await prisma.budget.findUnique({ where: { id: payload.budgetId } });
+        if (!bDel) throw new Error("Presupuesto no encontrado o ya fue eliminado.");
+        await prisma.expense.updateMany({ where: { budgetId: payload.budgetId }, data: { budgetId: null } });
+        return prisma.budget.delete({ where: { id: payload.budgetId } });
+      }
+
+      case "ARCHIVE_BUDGET": {
+        const bArc = await prisma.budget.findUnique({ where: { id: payload.budgetId } });
+        if (!bArc) throw new Error("Presupuesto no encontrado.");
+        return prisma.budget.update({
+          where: { id: payload.budgetId },
+          data: { archived: payload.archived ?? true },
+        });
+      }
+
+      case "CREATE_DEBT": {
+        // Calcular intereses si se provee tasa
+        const capital = Number(payload.total);
+        const meses = Number(payload.meses) || 1;
+        const tasaInteres = Number(payload.tasaInteres) || 0;
+        const interesTotal = capital * (tasaInteres / 100) * meses;
+        const montoTotal = capital + interesTotal;
+        const cuotaMensual = payload.nextPayment || (montoTotal / meses);
+
         return prisma.debt.create({
           data: {
             name: payload.name,
             type: payload.type || "Préstamo",
             entidad: payload.entidad || "Banco",
-            total: payload.total,
+            total: capital,
+            montoTotal,
+            cuotaMensual,
+            nextPayment: cuotaMensual,
+            meses,
+            tasaInteres,
             paid: 0,
-            nextPayment: payload.nextPayment,
+            saldoPendiente: montoTotal,
+            cuotasPagadas: 0,
             dueDate: new Date(payload.dueDate),
+            descripcion: payload.descripcion,
           },
         });
+      }
 
-      case "CREATE_PAYABLE":
-        return prisma.accountsPayable.create({
+      case "CREATE_PAYABLE": {
+        // Calcular intereses
+        const monto = Number(payload.monto);
+        const meses = Number(payload.meses) || 1;
+        const tasaInteres = Number(payload.tasaInteres) || 0;
+        const interesTotal = monto * (tasaInteres / 100) * meses;
+        const montoTotal = monto + interesTotal;
+        const cuotaMensual = montoTotal / meses;
+
+        // Crear solicitud de autorización
+        return prisma.solicitud.create({
           data: {
-            proveedor: payload.proveedor,
-            facturaNo: payload.facturaNo,
-            monto: payload.monto,
-            fechaVence: new Date(payload.fechaVence),
-            area: payload.area || "Administración",
-            estado: "PENDIENTE",
+            tipo: "cuenta_por_pagar",
+            usuario: "Contabilidad",
+            detalles: `Nueva Cuenta por Pagar: ${payload.proveedor} - Capital: $${monto.toLocaleString()}, Interés: $${interesTotal.toLocaleString()}, Total: $${montoTotal.toLocaleString()}, Cuota: $${cuotaMensual.toLocaleString()}/mes`,
+            valorAfectado: JSON.stringify({
+              ...payload,
+              montoTotal,
+              cuotaMensualCalculada: cuotaMensual,
+              interesTotal,
+            }),
+            estado: "pendiente",
           },
         });
+      }
 
       case "UPDATE_PAYABLE_STATUS":
         return prisma.accountsPayable.update({
           where: { id: payload.id },
           data: { estado: payload.estado },
         });
+
+      case "DELETE_BANK_ACCOUNT": {
+        const bank = await prisma.bankAccount.findUnique({ where: { id: payload.bankId } });
+        if (!bank) throw new Error("Cuenta bancaria no encontrada");
+        return prisma.solicitud.create({
+          data: {
+            tipo: "eliminacion_banco",
+            usuario: payload.usuario || "Contabilidad",
+            detalles: `Solicitud de eliminación de la cuenta bancaria "${bank.name}" (${bank.banco || "-"}) — Saldo: $${bank.balance.toLocaleString()}`,
+            valorAfectado: JSON.stringify({ bankId: bank.id }),
+            estado: "pendiente",
+          },
+        });
+      }
+
+      case "CONFIRM_DELETE_BANK_ACCOUNT":
+        await prisma.bankMovement.deleteMany({ where: { bankAccountId: payload.bankId } });
+        await prisma.expense.updateMany({ where: { bankAccountId: payload.bankId }, data: { bankAccountId: null } });
+        return prisma.bankAccount.delete({ where: { id: payload.bankId } });
 
       default:
         throw new Error("Acción no reconocida");

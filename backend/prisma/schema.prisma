@@ -15,23 +15,39 @@ model Product {
   tela       String? // Ej: Algodón, Suplex
   genero     String? // Ej: Hombre, Mujer, Unisex
   variants   Variant[]
+  attributes ProductAttribute[]
   createdAt  DateTime  @default(now())
 }
 
+model ProductAttribute {
+  id        String  @id @default(cuid())
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  nombre    String  // Ej: "Aroma", "Talla", "Color", "Marca", "Material"
+  tipo      String  @default("texto") // texto, numero, boolean, selector
+  opciones  String? // JSON array de opciones si tipo="selector", ej: ["Dulce","Amargo","Fresco"]
+  requerido Boolean @default(false)
+  orden     Int     @default(0)
+
+  @@unique([productId, nombre])
+}
+
 model Variant {
-  id          String  @id @default(cuid())
-  sku         String  @unique
-  color       String
-  talla       String
-  tamano      String? // Ej. 500ml, 1Kg
-  imagenUrl   String? // Ej. https://imgur.com/foto.jpg
-  costo       Float
-  margen      Float
-  precioVenta Float
-  stock       Int
-  stockMinimo Int
-  productId   String
-  product     Product @relation(fields: [productId], references: [id])
+  id            String         @id @default(cuid())
+  sku           String         @unique
+  color         String?
+  talla         String?
+  tamano        String?
+  imagenUrl     String?
+  attributes    Json?        // JSON: { "aroma": "Vainilla", "es_dulce": true, "marca": "Carolina Herrera" }
+  costo         Float
+  margen        Float
+  precioVenta   Float
+  stock         Int
+  stockMinimo   Int
+  productId     String
+  product       Product        @relation(fields: [productId], references: [id])
+  bodegaStocks  BodegaStock[]
 }
 
 model Client {
@@ -81,6 +97,9 @@ model Sale {
   iva         Float
   metodo      String // cash, transfer, credit
   estado      String        @default("PAGADO") // PAGADO, PENDIENTE, ANULADO
+  bodegaId    String?
+  bodega      Bodega?       @relation(fields: [bodegaId], references: [id])
+  vendedorId  String?
   fecha       DateTime      @default(now())
   payments    SalePayment[]
   creditNotes CreditNote[]
@@ -126,6 +145,7 @@ model Budget {
   mes       String    @default("") // Ej: "Marzo 2026"
   limit     Float
   spent     Float     @default(0)
+  archived  Boolean   @default(false)
   startDate DateTime  @default(now())
   endDate   DateTime  @default(now())
   expenses  Expense[]
@@ -174,28 +194,145 @@ model BankMovement {
 }
 
 model Debt {
-  id          String   @id @default(cuid())
-  name        String
-  type        String   @default("Préstamo")
-  entidad     String   @default("Banco")
-  total       Float
-  paid        Float
-  nextPayment Float
-  dueDate     DateTime
+  id               String   @id @default(cuid())
+  name             String
+  type             String   @default("Préstamo")
+  entidad          String   @default("Banco")
+  total            Float
+  montoTotal       Float    @default(0)
+  cuotaMensual     Float    @default(0)
+  nextPayment      Float    @default(0)
+  meses            Int      @default(1)
+  tasaInteres      Float    @default(0)
+  paid             Float    @default(0)
+  saldoPendiente   Float    @default(0)
+  cuotasPagadas    Int      @default(0)
+  proximaFechaPago DateTime?
+  dueDate          DateTime
+  descripcion      String?
+  createdAt        DateTime @default(now())
+  pagos            DebtPayment[]
+}
+
+model DebtPayment {
+  id             String   @id @default(cuid())
+  debtId         String
+  debt           Debt     @relation(fields: [debtId], references: [id])
+  monto          Float
+  metodo         String   // Efectivo, Transferencia, Tarjeta
+  comprobanteUrl String?
+  registradoPor  String
+  cuotaNumber    Int?
+  nota           String?
+  fecha          DateTime @default(now())
 }
 
 model AccountsPayable {
-  id         String   @id @default(cuid())
-  proveedor  String
-  facturaNo  String
-  monto      Float
-  fechaVence DateTime
-  estado     String   @default("PENDIENTE")
-  area       String   @default("Administración")
+  id               String   @id @default(cuid())
+  proveedor        String
+  facturaNo        String
+  monto            Float    // Capital original
+  montoTotal       Float    @default(0) // Capital + Intereses totales
+  cuotaMensual     Float    @default(0) // Cuota mensual
+  meses            Int      @default(1) // Número de meses
+  tasaInteres      Float    @default(0) // Tasa de interés mensual (%)
+  montoPagado      Float    @default(0)
+  saldoPendiente   Float    @default(0) // montoTotal - montoPagado
+  cuotasPagadas    Int      @default(0)
+  proximaFechaPago DateTime?
+  fechaVence       DateTime
+  estado           String   @default("PENDIENTE") // PENDIENTE, AUTORIZADA, PAGADA, VENCIDA
+  area             String   @default("Administración")
+  autorizadoPor    String?  // Username del admin que autorizó
+  fechaAprobacion  DateTime?
+  descripcion      String?
+  createdAt        DateTime @default(now())
+  pagos            CuentaPagarPago[]
+}
+
+model CuentaPagarPago {
+  id              String   @id @default(cuid())
+  cuentaPagarId   String
+  cuentaPagar     AccountsPayable @relation(fields: [cuentaPagarId], references: [id])
+  monto           Float
+  metodo          String   // Efectivo, Transferencia, Tarjeta
+  comprobanteUrl  String?
+  registradoPor   String   // Username de quien registró
+  fecha           DateTime @default(now())
+  cuotaNumber     Int?     // Número de cuota que cubre
+  nota            String?
 }
 
 model Setting {
   id    String @id @default(cuid())
   key   String @unique
   value String
+}
+
+model Bodega {
+  id        String         @id @default(cuid())
+  nombre    String         @unique
+  direccion String?
+  telefono  String?
+  activo    Boolean        @default(true)
+  createdAt DateTime       @default(now())
+  users     User[]
+  userBodegas UserBodega[]
+  stocks    BodegaStock[]
+  sales     Sale[]
+  notificaciones BodegaNotificacion[]
+}
+
+model BodegaStock {
+  id        String  @id @default(cuid())
+  bodegaId  String
+  variantId String
+  stock     Int     @default(0)
+  bodega    Bodega  @relation(fields: [bodegaId], references: [id])
+  variant   Variant @relation(fields: [variantId], references: [id])
+
+  @@unique([bodegaId, variantId])
+}
+
+model User {
+  id        String   @id @default(cuid())
+  username  String   @unique
+  password  String   // Hash bcrypt
+  nombre    String
+  rol       String   // admin, ventas, bodega, contabilidad
+  activo    Boolean  @default(true)
+  bodegaId  String?
+  bodega    Bodega?  @relation(fields: [bodegaId], references: [id])
+  bodegas   UserBodega[]
+  createdAt DateTime @default(now())
+}
+
+model UserBodega {
+  id       String  @id @default(cuid())
+  userId   String
+  bodegaId String
+  user     User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bodega   Bodega  @relation(fields: [bodegaId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, bodegaId])
+}
+
+model Category {
+  id        String   @id @default(cuid())
+  nombre    String   @unique
+  activo    Boolean  @default(true)
+  createdAt DateTime @default(now())
+}
+
+model BodegaNotificacion {
+  id          String   @id @default(cuid())
+  bodegaId    String
+  bodega      Bodega   @relation(fields: [bodegaId], references: [id], onDelete: Cascade)
+  tipo        String   // "transferencia_recibida", "transferencia_enviada", "sistema"
+  titulo      String
+  mensaje     String
+  leida       Boolean  @default(false)
+  origenId    String?  // ID de usuario que generó la notificación
+  referencia  String?  // JSON con datos extra (variantId, cantidad, etc.)
+  createdAt   DateTime @default(now())
 }

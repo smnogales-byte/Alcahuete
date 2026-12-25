@@ -1,2 +1,0 @@
-# Alcahuete
-Proyecto inicial 

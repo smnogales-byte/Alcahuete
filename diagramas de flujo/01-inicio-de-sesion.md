@@ -14,10 +14,10 @@
 
 | Usuario | Contraseña | Rol | Dashboard que ve | Color tema |
 |---------|------------|-----|------------------|------------|
-| `admin` | `admin123` | admin | AdminDashboard | Azul |
-| `bodega` | `bodega123` | bodega | BodegaDashboard | Verde |
-| `ventas` | `ventas123` | ventas | VentasDashboard | Morado |
-| `conta` | `conta123` | contabilidad | ContabilidadDashboard | Naranja |
+| `admin` | (privada) | admin | AdminDashboard | Azul |
+| `bodega` | (privada) | bodega | BodegaDashboard | Verde |
+| `ventas` | (privada) | ventas | VentasDashboard | Morado |
+| `conta` | (privada) | contabilidad | ContabilidadDashboard | Naranja |
 
 ---
 

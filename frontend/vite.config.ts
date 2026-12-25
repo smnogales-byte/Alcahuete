@@ -12,6 +12,7 @@ export default defineConfig({
   },
   server: {
     port: 5174,
+    strictPort: true,
     host: true, // accesible desde otros equipos de la red
     // El frontend usa rutas relativas (/api, /uploads); el proxy
     // las reenvía al backend (Express, puerto 4001).

@@ -1,16 +1,48 @@
+export interface ProductAttribute {
+  id: string;
+  productId: string;
+  nombre: string;
+  tipo: string; // texto, numero, boolean, selector
+  opciones?: string | null; // JSON array si tipo = "selector"
+  requerido: boolean;
+  orden: number;
+}
+
 export interface Variant {
   id: string;
   sku: string;
-  color: string;
-  talla: string;
-  tamano?: string;
-  imagenUrl?: string;
+  color?: string | null;
+  talla?: string | null;
+  tamano?: string | null;
+  imagenUrl?: string | null;
+  attributes?: Record<string, unknown> | null;
   costo: number;
   margen: number;
   precioVenta: number;
   stock: number;
   stockMinimo: number;
   productId: string;
+  bodegaStocks?: BodegaStock[];
+}
+
+export interface Bodega {
+  id: string;
+  nombre: string;
+  direccion?: string;
+  telefono?: string;
+  activo: boolean;
+  createdAt: string;
+  users?: { id: string; username: string; nombre: string; rol: string }[];
+  _count?: { stocks: number };
+}
+
+export interface BodegaStock {
+  id: string;
+  bodegaId: string;
+  variantId: string;
+  stock: number;
+  variant?: Variant;
+  bodega?: Bodega;
 }
 
 export interface CartItem {
@@ -26,10 +58,11 @@ export interface Product {
   id: string;
   nombre: string;
   categoria: string;
-  codigoBase: string; // e.g., "CPV6"
+  codigoBase: string;
   descripcion?: string;
   tela?: string;
   genero?: string;
+  attributes?: ProductAttribute[];
   variants: Variant[];
   createdAt: string;
 }

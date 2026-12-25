@@ -10,6 +10,15 @@ export const clientsController = {
     }
   },
 
+  async getConsumidorFinal(_req: Request, res: Response) {
+    try {
+      const client = await clientService.findOrCreateConsumidorFinal();
+      res.json(client);
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
+    }
+  },
+
   async create(req: Request, res: Response) {
     try {
       const client = await clientService.create(req.body);
