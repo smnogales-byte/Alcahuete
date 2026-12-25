@@ -31,6 +31,12 @@ const userSelect = {
   createdAt: true,
 };
 
+/** Un negocio nunca se queda sin un administrador que pueda entrar. */
+async function exigirOtroAdmin(id: string) {
+  const otros = await prisma.user.count({ where: { rol: "admin", activo: true, id: { not: id } } });
+  if (otros === 0) throw new Error("El negocio necesita al menos un administrador activo");
+}
+
 export const userService = {
   async list() {
     return prisma.user.findMany({
@@ -78,12 +84,19 @@ export const userService = {
       throw new Error("Usuario no encontrado");
     }
 
+    if (user.rol === "admin" && user.activo && (data.activo === false || (data.rol && data.rol !== "admin"))) {
+      await exigirOtroAdmin(id);
+    }
+
     const updateData: any = {};
 
     if (data.nombre) updateData.nombre = data.nombre;
     if (data.rol) updateData.rol = data.rol;
     if (data.activo !== undefined) updateData.activo = data.activo;
-    if (data.password) updateData.password = await bcrypt.hash(data.password, 10);
+    if (data.password) {
+      updateData.password = await bcrypt.hash(data.password, 10);
+      updateData.sesionVersion = { increment: 1 };
+    }
     if (data.bodegaId !== undefined) updateData.bodegaId = data.bodegaId || null;
 
     if (data.bodegaIds !== undefined) {
@@ -112,6 +125,8 @@ export const userService = {
     if (user.username === "admin") {
       throw new Error("No se puede eliminar el usuario administrador principal");
     }
+
+    if (user.rol === "admin" && user.activo) await exigirOtroAdmin(id);
 
     await prisma.userBodega.deleteMany({ where: { userId: id } });
     await prisma.user.delete({ where: { id } });

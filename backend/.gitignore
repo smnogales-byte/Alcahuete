@@ -4,3 +4,5 @@ dist
 uploads/*
 !uploads/.gitkeep
 *.log
+respaldos/
+clave-inicial-super-administrador.txt

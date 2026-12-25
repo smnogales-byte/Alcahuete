@@ -89,10 +89,10 @@ export const productService = {
           product = await prisma.product.create({
             data: {
               nombre: payload.product.nombre.trim(),
-              categoria: payload.product.categoria || "Camisetas",
+              categoria: payload.product.categoria || "General",
               codigoBase: codeBaseUpper,
               tela: payload.product.tela,
-              genero: payload.product.genero || "Unisex",
+              genero: payload.product.genero || null,
             },
             include: { attributes: true },
           });
@@ -155,10 +155,10 @@ export const productService = {
         product = await prisma.product.create({
           data: {
             nombre: item.nombre,
-            categoria: item.categoria || "Camisetas",
+            categoria: item.categoria || "General",
             codigoBase: codeBaseUpper,
             tela: item.tela,
-            genero: item.genero || "Unisex",
+            genero: item.genero || null,
           },
           include: { attributes: true },
         });

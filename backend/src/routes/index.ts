@@ -1,5 +1,4 @@
 import { Router } from "express";
-import multer from "multer";
 import { auditController } from "../controllers/audit.controller";
 import { authController } from "../controllers/auth.controller";
 import { bankAccountsController } from "../controllers/bankAccounts.controller";
@@ -14,20 +13,26 @@ import { productsController } from "../controllers/products.controller";
 import { salesController } from "../controllers/sales.controller";
 import {
   paymentsController,
-  ensureUploadsDir,
-  uploadsDir,
+  recibirComprobante,
+  verComprobante,
 } from "../controllers/payments.controller";
 import { settingsController } from "../controllers/settings.controller";
 import { solicitudesController } from "../controllers/solicitudes.controller";
 import { usersController } from "../controllers/users.controller";
 import { variantsController } from "../controllers/variants.controller";
-import { authMiddleware, requireRole } from "../middleware/auth";
+import { authMiddleware, requireRole, volverAlNegocio } from "../middleware/auth";
 
 import { notificationsController } from "../controllers/notifications.controller";
 import { cuentasPagarController } from "../controllers/cuentasPagar.controller";
 import { debtPaymentsController } from "../controllers/debtPayments.controller";
 
+import panelRoutes from "./panel";
+import { auditService } from "../services/audit.service";
+
 const router = Router();
+
+// ── Panel de super administrador (sesión propia) ───────────
+router.use("/panel", panelRoutes);
 
 // ── Auth (público) ──────────────────────────────────────────
 router.post("/auth/login", authController.login);
@@ -47,6 +52,13 @@ router.get("/users/my-bodegas", authMiddleware, usersController.myBodegas);
 // ── Auditoría ───────────────────────────────────────────────
 router.get("/audit", authMiddleware, auditController.list);
 router.post("/audit", authMiddleware, auditController.create);
+router.get("/avisos", authMiddleware, requireRole("admin"), async (_req, res) => {
+  try {
+    res.json(await auditService.avisos());
+  } catch (e: any) {
+    res.status(500).json({ error: e.message });
+  }
+});
 
 // ── Bodegas (solo admin) ──────────────────────────────────
 router.get("/bodegas", authMiddleware, requireRole("admin"), bodegasController.list);
@@ -79,15 +91,15 @@ router.get("/clients", authMiddleware, clientsController.list);
 router.post("/clients", authMiddleware, clientsController.create);
 
 // ── Finanzas ────────────────────────────────────────────────
-router.get("/finances", authMiddleware, financesController.summary);
-router.post("/finances", authMiddleware, financesController.createExpense);
+router.get("/finances", authMiddleware, requireRole("contabilidad", "admin"), financesController.summary);
+router.post("/finances", authMiddleware, requireRole("contabilidad", "admin"), financesController.createExpense);
 router.post("/finances/manage", authMiddleware, requireRole("contabilidad", "admin"), financesManageController.manage);
 
 // ── Productos ───────────────────────────────────────────────
 router.get("/products", authMiddleware, productsController.list);
 router.post("/products", authMiddleware, requireRole("bodega", "admin"), productsController.create);
 router.post("/products/bulk", authMiddleware, requireRole("bodega", "admin"), productsController.createBulk);
-router.patch("/products", authMiddleware, productsController.update);
+router.patch("/products", authMiddleware, requireRole("admin"), productsController.update);
 router.delete("/products/:id", authMiddleware, requireRole("admin"), productsController.remove);
 
 // ── Ventas ──────────────────────────────────────────────────
@@ -95,19 +107,14 @@ router.get("/sales", authMiddleware, salesController.list);
 router.post("/sales", authMiddleware, salesController.create);
 
 // ── Pagos (con subida de comprobante) ───────────────────────
-ensureUploadsDir(uploadsDir());
-const storage = multer.diskStorage({
-  destination: (_req, _file, cb) => cb(null, uploadsDir()),
-  filename: (_req, file, cb) =>
-    cb(null, `${Date.now()}-${file.originalname.replace(/\s+/g, "_")}`),
-});
-const upload = multer({ storage });
 router.post(
   "/sales/payments",
   authMiddleware,
-  upload.single("comprobante"),
+  recibirComprobante,
+  volverAlNegocio,
   paymentsController.record
 );
+router.get("/comprobantes/:archivo", authMiddleware, requireRole("admin", "ventas", "contabilidad"), verComprobante);
 
 // ── Ajustes ─────────────────────────────────────────────────
 router.get("/settings", authMiddleware, settingsController.list);
@@ -121,10 +128,10 @@ router.patch("/solicitudes", authMiddleware, requireRole("admin"), solicitudesCo
 // ── Cuentas por Pagar ──────────────────────────────────────
 router.get("/cuentas-pagar", authMiddleware, requireRole("contabilidad", "admin"), cuentasPagarController.getAll);
 router.get("/cuentas-pagar/:id", authMiddleware, requireRole("contabilidad", "admin"), cuentasPagarController.getById);
-router.post("/cuentas-pagar", authMiddleware, requireRole("contabilidad"), cuentasPagarController.create);
+router.post("/cuentas-pagar", authMiddleware, requireRole("contabilidad", "admin"), cuentasPagarController.create);
 router.post("/cuentas-pagar/:id/approve", authMiddleware, requireRole("admin"), cuentasPagarController.approve);
 router.post("/cuentas-pagar/:id/reject", authMiddleware, requireRole("admin"), cuentasPagarController.reject);
-router.post("/cuentas-pagar/:id/pay", authMiddleware, requireRole("contabilidad"), cuentasPagarController.registerPayment);
+router.post("/cuentas-pagar/:id/pay", authMiddleware, requireRole("contabilidad", "admin"), cuentasPagarController.registerPayment);
 router.post("/cuentas-pagar/:id/mark-paid", authMiddleware, requireRole("contabilidad", "admin"), cuentasPagarController.markAsPaid);
 router.delete("/cuentas-pagar/:id", authMiddleware, requireRole("admin"), cuentasPagarController.delete);
 router.get("/cuentas-pagar-solicitudes/pendientes", authMiddleware, requireRole("admin"), cuentasPagarController.getSolicitudesPendientes);
@@ -132,12 +139,12 @@ router.get("/cuentas-pagar-solicitudes/pendientes", authMiddleware, requireRole(
 // ── Préstamos / Pagos de Deuda ─────────────────────────────
 router.get("/debts", authMiddleware, requireRole("contabilidad", "admin"), debtPaymentsController.getAll);
 router.get("/debts/:debtId/payments", authMiddleware, requireRole("contabilidad", "admin"), debtPaymentsController.getByDebtId);
-router.post("/debts/:debtId/pay", authMiddleware, requireRole("contabilidad"), debtPaymentsController.registerPayment);
+router.post("/debts/:debtId/pay", authMiddleware, requireRole("contabilidad", "admin"), debtPaymentsController.registerPayment);
 router.post("/debts/payments/:paymentId/cancel", authMiddleware, requireRole("contabilidad", "admin"), debtPaymentsController.cancelPayment);
 
 // ── Variantes ───────────────────────────────────────────────
-router.post("/variants", authMiddleware, variantsController.create);
-router.patch("/variants", authMiddleware, variantsController.update);
+router.post("/variants", authMiddleware, requireRole("bodega", "admin"), variantsController.create);
+router.patch("/variants", authMiddleware, requireRole("admin"), variantsController.update);
 router.delete("/variants/:id", authMiddleware, requireRole("admin"), variantsController.remove);
 
 // ── Notificaciones ─────────────────────────────────────────

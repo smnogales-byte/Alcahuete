@@ -1,6 +1,6 @@
 {
   "name": "sandav-backend",
-  "version": "1.0.0",
+  "version": "13.1.0",
   "private": true,
   "description": "API REST - Lógica de negocio Alcahuete (controllers, models, routes, services)",
   "prisma": {
@@ -12,10 +12,12 @@
     "start": "node dist/server.js",
     "lint": "tsc --noEmit",
     "db:generate": "prisma generate",
-    "db:push": "prisma db push",
+    "db:push": "npm run db:actualizar",
     "db:seed": "prisma db seed",
     "db:clear": "tsx src/scripts/clear-database.ts",
-    "db:migrate:data": "tsx src/database/seeders/migrate-supabase.ts"
+    "db:migrate:data": "tsx src/database/seeders/migrate-supabase.ts",
+    "db:actualizar": "tsx src/scripts/actualizar-negocios.ts",
+    "panel:recuperar": "tsx src/scripts/recuperar-panel.ts"
   },
   "dependencies": {
     "@prisma/client": "6.4.1",
@@ -24,7 +26,8 @@
     "dotenv": "^16.4.5",
     "express": "^4.21.2",
     "jsonwebtoken": "^9.0.3",
-    "multer": "^1.4.5-lts.1"
+    "multer": "^1.4.5-lts.1",
+    "prisma": "6.4.1"
   },
   "devDependencies": {
     "@types/bcryptjs": "^2.4.6",
@@ -33,7 +36,6 @@
     "@types/jsonwebtoken": "^9.0.10",
     "@types/multer": "^1.4.12",
     "@types/node": "^20",
-    "prisma": "6.4.1",
     "tsx": "^4.21.0",
     "typescript": "^5"
   },

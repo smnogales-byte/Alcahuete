@@ -3,7 +3,9 @@
 // Prueba de humo: verifica que los endpoints principales respondan.
 
 import "dotenv/config";
-import { prisma } from "../config/database";
+import { baseInicial, clienteDe } from "../config/database";
+
+const prisma = clienteDe(baseInicial());
 
 async function main() {
   const checks: Array<[string, () => Promise<number>]> = [

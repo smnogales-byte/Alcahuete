@@ -1,6 +1,9 @@
-import { Request, Response } from "express";
+import { NextFunction, Request, Response } from "express";
 import { paymentService } from "../services/payment.service";
 import path from "path";
+import { randomUUID } from "crypto";
+import multer from "multer";
+import { negocioActual } from "../config/contexto";
 import fs from "fs";
 
 export const paymentsController = {
@@ -16,7 +19,8 @@ export const paymentsController = {
       const monto = Number(req.body.monto);
       const metodo = (req.body.metodo as string) ?? "";
       const registradoPor = (req.body.registradoPor as string) ?? "";
-      const isApproved = req.body.isApproved === "true";
+      // Solo el administrador puede registrar un pago ya aprobado; los demás lo solicitan.
+      const isApproved = req.body.isApproved === "true" && (req as any).user.rol === "admin";
       let comprobanteUrl: string | null = null;
 
       if (
@@ -56,13 +60,50 @@ export const paymentsController = {
   },
 };
 
-/** Configura el directorio de subida de comprobantes. */
-export function ensureUploadsDir(uploadsDir: string) {
-  if (!fs.existsSync(uploadsDir)) {
-    fs.mkdirSync(uploadsDir, { recursive: true });
-  }
+const UPLOADS = path.resolve(__dirname, "../../uploads");
+const TIPOS: Record<string, string> = {
+  ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp",
+  ".gif": "image/gif", ".heic": "image/heic", ".pdf": "application/pdf",
+};
+
+/** Cada negocio guarda sus comprobantes en su propia carpeta. */
+function carpetaDe(baseDatos: string) {
+  return path.join(UPLOADS, baseDatos);
 }
 
-export function uploadsDir() {
-  return path.join(process.cwd(), "uploads");
+const upload = multer({
+  limits: { fileSize: 10 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    if (path.extname(file.originalname).toLowerCase() in TIPOS) return cb(null, true);
+    cb(new Error("El comprobante debe ser una imagen o un PDF"));
+  },
+  storage: multer.diskStorage({
+    destination: (req, _file, cb) => {
+      const carpeta = carpetaDe((req as any).negocio.baseDatos);
+      fs.mkdir(carpeta, { recursive: true }, (e) => cb(e, carpeta));
+    },
+    filename: (_req, file, cb) => cb(null, `${randomUUID()}${path.extname(file.originalname).toLowerCase()}`),
+  }),
+}).single("comprobante");
+
+export function recibirComprobante(req: Request, res: Response, next: NextFunction) {
+  upload(req, res, (e: any) => {
+    if (!e) return next();
+    const mensaje = e.code === "LIMIT_FILE_SIZE" ? "El comprobante no puede pasar de 10 MB" : e.message;
+    res.status(400).json({ error: mensaje });
+  });
+}
+
+/** Entrega un comprobante solo a quien tiene sesión en el negocio que lo guardó. */
+export function verComprobante(req: Request, res: Response) {
+  const archivo = path.basename(req.params.archivo);
+  const tipo = TIPOS[path.extname(archivo).toLowerCase()];
+  const actual = negocioActual();
+  const carpetas = [carpetaDe(actual.baseDatos)];
+  // Los comprobantes anteriores a V13.1 estaban sueltos y son del primer negocio.
+  if (actual.negocioId === "principal") carpetas.push(UPLOADS);
+  const ruta = carpetas.map((c) => path.join(c, archivo)).find((r) => fs.existsSync(r));
+  if (!tipo || !ruta) return res.status(404).json({ error: "Comprobante no encontrado" });
+  res.set({ "Content-Type": tipo, "X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store" });
+  fs.createReadStream(ruta).pipe(res);
 }

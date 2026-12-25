@@ -84,7 +84,9 @@ export const saleService = {
       });
 
       for (const item of data.items) {
-        if (data.bodegaId) {
+        // Una variante sin reparto por bodega lleva su stock en la propia variante.
+        const repartida = await tx.bodegaStock.count({ where: { variant: { sku: item.sku } } }) > 0;
+        if (data.bodegaId && repartida) {
           const variant = await tx.variant.findFirst({
             where: { sku: item.sku },
           });

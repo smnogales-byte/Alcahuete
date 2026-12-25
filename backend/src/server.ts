@@ -1,19 +1,26 @@
 import "dotenv/config";
 import { createApp } from "./app";
-import { prisma } from "./config/database";
+import { enNegocio } from "./config/database";
+import { prepararPanel } from "./config/panel";
+import { claveDeSesiones } from "./middleware/auth";
 import { authService } from "./services/auth.service";
+import { negocioService } from "./services/negocio.service";
+import { superAdminService } from "./services/superAdmin.service";
 
 const PORT = Number(process.env.PORT) || 4001;
 
 async function main() {
+  claveDeSesiones();
   const app = createApp();
 
   // Verifica conectividad con la base de datos al arrancar
-  await prisma.$connect();
+  await prepararPanel();
   console.log("✔ Conexión a base de datos establecida");
 
   // Crear usuario admin por defecto si no existe
-  await authService.seedAdmin();
+  const primero = await negocioService.porId("principal");
+  if (primero) await enNegocio(primero, () => authService.seedAdmin());
+  await superAdminService.crearInicial();
 
   app.listen(PORT, () => {
     console.log(`✔ API Alcahuete escuchando en http://localhost:${PORT}`);

@@ -1,8 +1,6 @@
 import express, { Express, Request, Response, NextFunction } from "express";
 import cors from "cors";
-import path from "path";
 import routes from "./routes";
-import { uploadsDir } from "./controllers/payments.controller";
 
 export function createApp(): Express {
   const app = express();
@@ -10,9 +8,6 @@ export function createApp(): Express {
   app.use(cors());
   app.use(express.json());
   app.use(express.urlencoded({ extended: true }));
-
-  // Comprobantes de pago subidos por el vendedor
-  app.use("/uploads", express.static(path.join(process.cwd(), "uploads")));
 
   // API REST
   app.use("/api", routes);
@@ -35,5 +30,3 @@ export function createApp(): Express {
 
   return app;
 }
-
-export { uploadsDir };

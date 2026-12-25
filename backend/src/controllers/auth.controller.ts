@@ -4,16 +4,16 @@ import { authService } from "../services/auth.service";
 export const authController = {
   async login(req: Request, res: Response) {
     try {
-      const { username, password } = req.body;
+      const { negocio, username, password } = req.body;
 
-      if (!username || !password) {
-        return res.status(400).json({ error: "Usuario y contraseña son requeridos" });
+      if (![negocio, username, password].every((v) => typeof v === "string" && v)) {
+        return res.status(400).json({ error: "Escribe el código del negocio, tu usuario y tu contraseña" });
       }
 
-      const result = await authService.login({ username, password });
+      const result = await authService.login({ negocio, username, password });
       res.json(result);
     } catch (e: any) {
-      res.status(401).json({ error: e.message });
+      res.status(e.status || 401).json({ error: e.message });
     }
   },
 
@@ -22,14 +22,20 @@ export const authController = {
       const { currentPassword, newPassword } = req.body;
 
       if (
-        typeof currentPassword !== "string" || !currentPassword ||
-        typeof newPassword !== "string" || !newPassword
+        typeof newPassword !== "string" || !newPassword ||
+        (!(req as any).user.debeCambiarClave && (typeof currentPassword !== "string" || !currentPassword))
       ) {
         return res.status(400).json({ error: "La contraseña actual y la nueva son requeridas" });
       }
 
-      await authService.changePassword((req as any).user.userId, currentPassword, newPassword);
-      res.json({ success: true });
+      if ((req as any).user.debeCambiarClave && newPassword.length < 8) {
+        return res.status(400).json({ error: "La contraseña lleva al menos 8 caracteres" });
+      }
+
+      const token = await authService.changePassword(
+        (req as any).negocio.id, (req as any).user.userId, currentPassword, newPassword
+      );
+      res.json({ success: true, token });
     } catch (e: any) {
       res.status(400).json({ error: e.message });
     }

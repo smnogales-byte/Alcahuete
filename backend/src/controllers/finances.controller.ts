@@ -14,7 +14,10 @@ export const financesController = {
 
   async createExpense(req: Request, res: Response) {
     try {
-      const result = await financeService.createExpense(req.body);
+      const result = await financeService.createExpense(
+        // Contabilidad solicita el gasto; solo el administrador lo registra directo.
+        (req as any).user.rol === "admin" ? req.body : { ...req.body, estado: "PENDIENTE_APROBACION" }
+      );
       res.json(result);
     } catch (e: any) {
       res.status(500).json({ error: e.message });
