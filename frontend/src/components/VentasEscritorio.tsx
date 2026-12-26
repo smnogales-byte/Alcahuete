@@ -71,7 +71,7 @@ function Vender(p: VentasMovilProps) {
   );
 }
 
-function Historial({ sales, openPayment, openCreditNote }: VentasMovilProps) {
+function Historial({ sales, soloVer, openPayment, openCreditNote }: VentasMovilProps) {
   const [filter, setFilter] = useState<SaleFilter>('todas');
   const [query, setQuery] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
@@ -116,6 +116,7 @@ function Historial({ sales, openPayment, openCreditNote }: VentasMovilProps) {
                     <td colSpan={7} className="pb-5">
                       <div className="flex gap-10 items-end">
                         <div className="flex-1 max-w-xl space-y-2 text-sm">
+                          {soloVer && <p className="text-zinc-500">Vendió: {s.vendedor || 'Sin registrar'}{s.bodega && ` · ${s.bodega.nombre}`}</p>}
                           {s.items?.map((i: any) => (
                             <p key={i.id} className="flex justify-between gap-3 text-zinc-600"><span>{i.cantidad} × {i.nombre} {i.variante && `(${i.variante})`}</span><span>{money(i.precio * i.cantidad)}</span></p>
                           ))}
@@ -126,10 +127,10 @@ function Historial({ sales, openPayment, openCreditNote }: VentasMovilProps) {
                             </p>
                           ))}
                         </div>
-                        <div className="flex gap-3 ml-auto flex-shrink-0">
+                        {!soloVer && <div className="flex gap-3 ml-auto flex-shrink-0">
                           {s.estado !== 'ANULADO' && <button type="button" onClick={() => openCreditNote(s)} className="h-11 px-6 rounded-full border border-zinc-300 whitespace-nowrap">Nota de crédito</button>}
                           {s.estado !== 'PAGADO' && <button type="button" onClick={() => openPayment(s, s.total - paid)} className={`${primaryButton} !w-auto h-11 px-6 whitespace-nowrap`}>Registrar pago</button>}
-                        </div>
+                        </div>}
                       </div>
                     </td>
                   </tr>

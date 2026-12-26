@@ -13,6 +13,8 @@ interface Totals { subtotal: number; discountAmount: number; ivaAmount: number; 
 
 export interface VentasMovilProps {
   tab: string;
+  /** El administrador mira sin cambiar nada */
+  soloVer: boolean;
   products: Product[];
   clients: Client[];
   sales: any[];
@@ -433,7 +435,7 @@ function Vender(p: VentasMovilProps) {
 export const SALE_FILTERS = { todas: 'Todas', pendientes: 'Por cobrar', pagadas: 'Pagadas' } as const;
 export type SaleFilter = keyof typeof SALE_FILTERS;
 
-function Historial({ sales, openPayment, openCreditNote }: VentasMovilProps) {
+function Historial({ sales, soloVer, openPayment, openCreditNote }: VentasMovilProps) {
   const [filter, setFilter] = useState<SaleFilter>('todas');
   const [query, setQuery] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
@@ -482,10 +484,11 @@ function Historial({ sales, openPayment, openCreditNote }: VentasMovilProps) {
                       <span>{money(x.monto)}</span>
                     </p>
                   ))}
-                  <div className="flex gap-3">
+                  {soloVer && <p className="text-sm text-zinc-500">Vendió: {s.vendedor || 'Sin registrar'}{s.bodega && ` · ${s.bodega.nombre}`}</p>}
+                  {!soloVer && <div className="flex gap-3">
                     {s.estado !== 'PAGADO' && <button type="button" onClick={() => openPayment(s, s.total - paid)} className={`${primaryButton} flex-1 h-11`}>Registrar pago</button>}
                     {s.estado !== 'ANULADO' && <button type="button" onClick={() => openCreditNote(s)} className="flex-1 h-11 rounded-full border border-zinc-300">Nota de crédito</button>}
-                  </div>
+                  </div>}
                 </div>
               )}
             </li>

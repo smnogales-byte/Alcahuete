@@ -131,6 +131,11 @@ export const userService = {
 
     if (user.rol === "admin" && user.activo) await exigirOtroAdmin(id);
 
+    // Borrarlo dejaría sus ventas sin saber quién las hizo.
+    if (await prisma.sale.count({ where: { vendedorId: id } }) > 0) {
+      throw new Error("Este usuario tiene ventas registradas. Desactívalo en vez de eliminarlo, para que quede quién vendió.");
+    }
+
     await prisma.userBodega.deleteMany({ where: { userId: id } });
     await prisma.user.delete({ where: { id } });
     await directorioService.liberar(user.username, negocioActual().negocioId);

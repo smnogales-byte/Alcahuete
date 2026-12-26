@@ -1,4 +1,5 @@
 import { Request, Response } from "express";
+import { SOLO_VER } from "../middleware/auth";
 import { financeService } from "../services/finance.service";
 
 export const financesController = {
@@ -15,8 +16,8 @@ export const financesController = {
   async createExpense(req: Request, res: Response) {
     try {
       const result = await financeService.createExpense(
-        // Contabilidad solicita el gasto; solo el administrador lo registra directo.
-        (req as any).user.rol === "admin" ? req.body : { ...req.body, estado: "PENDIENTE_APROBACION" }
+        // Contabilidad solicita el gasto; se ejecuta cuando el administrador lo aprueba.
+        { ...req.body, estado: "PENDIENTE_APROBACION" }
       );
       res.json(result);
     } catch (e: any) {
@@ -34,6 +35,9 @@ export const financesManageController = {
       const adminOnlyActions = ["CONFIRM_DELETE_BUDGET", "CONFIRM_DELETE_BANK_ACCOUNT"];
       if (adminOnlyActions.includes(action) && user?.rol !== "admin") {
         return res.status(403).json({ error: "Solo el administrador puede realizar esta acción." });
+      }
+      if (user?.rol === "admin" && !adminOnlyActions.includes(action)) {
+        return res.status(403).json({ error: SOLO_VER });
       }
 
       res.json(await financeService.manage(action, payload));

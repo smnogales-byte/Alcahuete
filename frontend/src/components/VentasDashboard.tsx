@@ -15,10 +15,10 @@ import VentasMovil from '@/components/VentasMovil';
 
 export default function VentasDashboard() {
   const searchParams = useSearchParams();
-  const activeTab = searchParams.get('tab') || 'pos';
-  const { user, activeBodegaId } = useRole();
+  const { activeBodegaId: bodegaId, soloVer } = useRole();
+  const tab = searchParams.get('tab') || 'pos';
+  const activeTab = soloVer && tab === 'pos' ? 'historial' : tab;
   const isMobile = useIsMobile();
-  const bodegaId = user?.rol === 'admin' ? activeBodegaId : user?.bodegaId;
 
   const [clients, setClients] = useState<Client[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
@@ -361,7 +361,6 @@ export default function VentasDashboard() {
          metodo: paymentMethod,
          items: cart,
          bodegaId: bodegaId || undefined,
-         vendedorId: user?.id || undefined,
       })
     });
 
@@ -382,7 +381,8 @@ export default function VentasDashboard() {
           }).then(res => res.json()).then(data => setProducts(Array.isArray(data) ? data : []));
         }
     } else {
-       alert('❌ Error de sistema al facturar: Verifique inventario o servidor.');
+       const err = await res.json().catch(() => ({}));
+       alert(`❌ ${err.error || 'Error de sistema al facturar: Verifique inventario o servidor.'}`);
     }
     return res.ok;
   };
@@ -827,6 +827,7 @@ export default function VentasDashboard() {
   return (
     <Pantalla
       tab={activeTab}
+      soloVer={soloVer}
       products={products}
       clients={clients}
       sales={sales}

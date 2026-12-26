@@ -193,6 +193,7 @@ export default function AdminDashboard() {
           formData.append('metodo', pagoRaw.metodo);
           formData.append('registradoPor', pagoRaw.registradoPor);
           formData.append('isApproved', 'true');
+          formData.append('solicitudId', id);
           
           await api.recordPaymentParams(formData);
         } catch (err) {
@@ -208,7 +209,7 @@ export default function AdminDashboard() {
           const res = await fetch('/api/clients', {
              method: 'POST',
              headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('sandav_token')}` },
-             body: JSON.stringify({ ...clientRaw, creditoAprobado: true })
+             body: JSON.stringify({ ...clientRaw, creditoAprobado: true, solicitudId: id })
           });
           if (!res.ok) {
             const err = await res.json().catch(() => ({}));
@@ -630,10 +631,11 @@ export default function AdminDashboard() {
              <h4 className="text-2xl font-black dark:text-white">Libro Diario de Ventas</h4>
              <button
                onClick={() => {
-                 const headers = ['Factura No', 'Cliente', 'Bodega', 'Monto', 'IVA', 'Método', 'Estado', 'Fecha'];
+                 const headers = ['Factura No', 'Cliente', 'Vendedor', 'Bodega', 'Monto', 'IVA', 'Método', 'Estado', 'Fecha'];
                  const rows = filteredSales.map((s: any) => [
                    s.facturaNo,
                    s.client?.nombre || 'General',
+                   s.vendedor || 'Sin registrar',
                    s.bodega?.nombre || 'Sin bodega',
                    s.total.toFixed(2),
                    s.iva.toFixed(2),
@@ -665,6 +667,7 @@ export default function AdminDashboard() {
                     <tr className="text-left text-[10px] font-black uppercase tracking-widest text-zinc-500 bg-zinc-50 dark:bg-zinc-800/50">
                        <th className="px-6 py-4">Factura No</th>
                        <th className="px-6 py-4">Cliente</th>
+                       <th className="px-6 py-4">Vendedor</th>
                        <th className="px-6 py-4">Bodega</th>
                        <th className="px-6 py-4 text-right">Monto</th>
                        <th className="px-6 py-4">Método</th>
@@ -676,6 +679,7 @@ export default function AdminDashboard() {
                        <tr key={s.id} className="text-xs font-bold hover:bg-zinc-50 dark:hover:bg-zinc-800/50 transition-colors">
                           <td className="px-6 py-4 text-primary">{s.facturaNo}</td>
                           <td className="px-6 py-4">{s.client?.nombre || 'General'}</td>
+                          <td className="px-6 py-4">{s.vendedor || 'Sin registrar'}</td>
                           <td className="px-6 py-4">
                             <span className="px-2 py-0.5 bg-zinc-100 dark:bg-zinc-800 rounded-full text-[10px] font-black text-zinc-600">
                               {s.bodega?.nombre || 'Sin bodega'}
@@ -998,15 +1002,19 @@ function UsersManagementPanel() {
     loadBodegas();
   }, []);
 
+  // Vendedores y personal de bodega trabajan en una bodega concreta.
+  const faltaBodega = () => {
+    if (!['ventas', 'bodega'].includes(formData.rol) || formData.bodegaId || formData.bodegaIds.length > 0) return false;
+    setError('Elige la bodega donde va a trabajar este usuario');
+    return true;
+  };
+
   const handleCreate = async () => {
     if (!formData.username || !formData.password || !formData.nombre) {
       setError('Todos los campos son requeridos');
       return;
     }
-    if (formData.rol === 'bodega' && !formData.bodegaId && formData.bodegaIds.length === 0) {
-      setError('El rol bodega requiere al menos una bodega asignada');
-      return;
-    }
+    if (faltaBodega()) return;
     setSaving(true);
     setError('');
     try {
@@ -1041,7 +1049,7 @@ function UsersManagementPanel() {
   };
 
   const handleUpdate = async () => {
-    if (!editingUser) return;
+    if (!editingUser || faltaBodega()) return;
     setSaving(true);
     setError('');
     setSuccess('');
@@ -1230,6 +1238,7 @@ function UsersManagementPanel() {
                 onChange={(e) => setFormData({ ...formData, bodegaId: e.target.value })}
                 className="w-full p-3 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl font-bold"
               >
+                <option value="">Elige una bodega</option>
                 {bodegas.filter(b => b.activo).map(b => (
                   <option key={b.id} value={b.id}>{b.nombre}</option>
                 ))}

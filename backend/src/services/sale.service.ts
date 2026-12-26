@@ -16,11 +16,19 @@ export interface CreateSaleInput {
   items: SaleItemInput[];
   bodegaId?: string;
   vendedorId?: string;
+  vendedorNombre?: string;
+}
+
+/** Añade a cada venta el nombre de quien la hizo. */
+async function conVendedor<T extends { vendedorId: string | null }>(ventas: T[]) {
+  const usuarios = await prisma.user.findMany({ select: { id: true, nombre: true } });
+  const nombres = new Map(usuarios.map((u) => [u.id, u.nombre]));
+  return ventas.map((v) => ({ ...v, vendedor: (v.vendedorId && nombres.get(v.vendedorId)) || null }));
 }
 
 export const saleService = {
-  list() {
-    return prisma.sale.findMany({
+  async list() {
+    return conVendedor(await prisma.sale.findMany({
       include: {
         client: true,
         items: true,
@@ -28,11 +36,11 @@ export const saleService = {
         bodega: { select: { id: true, nombre: true } },
       },
       orderBy: { fecha: "desc" },
-    });
+    }));
   },
 
-  listByVendedor(vendedorId: string) {
-    return prisma.sale.findMany({
+  async listByVendedor(vendedorId: string) {
+    return conVendedor(await prisma.sale.findMany({
       where: { vendedorId },
       include: {
         client: true,
@@ -41,7 +49,7 @@ export const saleService = {
         bodega: { select: { id: true, nombre: true } },
       },
       orderBy: { fecha: "desc" },
-    });
+    }));
   },
 
   async create(data: CreateSaleInput) {
@@ -156,7 +164,7 @@ export const saleService = {
 
       await tx.auditLog.create({
         data: {
-          usuario: "Vendedor Web",
+          usuario: data.vendedorNombre || "Vendedor",
           accion: "Venta Generada",
           entidad: `Factura ${sale.facturaNo}`,
           detalles: `Venta $${data.total} (${data.metodo}) → ${

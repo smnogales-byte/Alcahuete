@@ -30,7 +30,9 @@ export default function BodegaDashboard() {
   const searchParams = useSearchParams();
   const currentTab = searchParams ? searchParams.get('tab') || 'inventario' : 'inventario';
   const urlBodegaId = searchParams ? searchParams.get('bodega') : null;
-  const { user, activeBodegaId, setActiveBodegaId, userBodegas } = useRole();
+  const { user, soloVer, activeBodegaId, setActiveBodegaId, userBodegas } = useRole();
+  // El inventario general solo se consulta, y el administrador consulta todo.
+  const sinAcciones = soloVer || (currentTab === 'inventario' && !urlBodegaId);
 
   const [products, setProducts] = useState<Product[]>([]);
   const [solicitudes, setSolicitudes] = useState<any[]>([]);
@@ -573,57 +575,30 @@ export default function BodegaDashboard() {
     if (!stockCosto || isNaN(Number(stockCosto)) || Number(stockCosto) < 0) return alert("Costo inválido");
 
     const token = localStorage.getItem('sandav_token');
-    const isAdmin = user?.rol === 'admin';
-
-    if (!isAdmin) {
-      const res = await fetch('/api/solicitudes', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({
-          tipo: 'STOCK_UPDATE',
-          usuario: user?.username || 'bodega',
-          detalles: `Modificación de inventario: ${activeVariant.sku} | Cantidad: +${stockQty} | Nuevo Costo: $${stockCosto}`,
-          valorAfectado: JSON.stringify({
-            variantId: activeVariant.id,
-            bodegaId: bodegaId || undefined,
-            stockDiff: Number(stockQty),
-            nuevoCosto: Number(stockCosto)
-          })
-        })
-      });
-
-      if (res.ok) {
-        const newSol = await res.json();
-        setSolicitudes(prev => [newSol, ...prev]);
-        alert("✅ Solicitud enviada. La modificación del inventario debe ser aprobada por el Administrador.");
-        setStockModalOpen(false);
-        setStockQty(""); setStockCosto("");
-      } else {
-        alert("❌ Error al enviar solicitud de modificación al Administrador.");
-      }
-      return;
-    }
-
-    const res = await fetch('/api/variants', {
-      method: 'PATCH',
+    const res = await fetch('/api/solicitudes', {
+      method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify({
-        id: activeVariant.id,
-        stockIncrement: Number(stockQty),
-        costo: Number(stockCosto),
-        bodegaId: bodegaId || undefined,
+        tipo: 'STOCK_UPDATE',
+        usuario: user?.username || 'bodega',
+        detalles: `Modificación de inventario: ${activeVariant.sku} | Cantidad: +${stockQty} | Nuevo Costo: $${stockCosto}`,
+        valorAfectado: JSON.stringify({
+          variantId: activeVariant.id,
+          bodegaId: bodegaId || undefined,
+          stockDiff: Number(stockQty),
+          nuevoCosto: Number(stockCosto)
+        })
       })
     });
 
     if (res.ok) {
-      const updatedVariant = await res.json();
-      setProducts(prev => prev.map(p => ({
-        ...p,
-        variants: p.variants.map(v => v.id === updatedVariant.id ? updatedVariant : v)
-      })));
+      const newSol = await res.json();
+      setSolicitudes(prev => [newSol, ...prev]);
+      alert("✅ Solicitud enviada. La modificación del inventario debe ser aprobada por el Administrador.");
       setStockModalOpen(false);
       setStockQty(""); setStockCosto("");
-      alert("✅ Inventario y costo actualizados directamente.");
+    } else {
+      alert("❌ Error al enviar solicitud de modificación al Administrador.");
     }
   };
 
@@ -666,47 +641,28 @@ export default function BodegaDashboard() {
   const submitGalleryUpdate = async () => {
     if (!activeVariant) return;
     const token = localStorage.getItem('sandav_token');
-    const isAdmin = user?.rol === 'admin';
-
-    if (!isAdmin) {
-      const res = await fetch('/api/solicitudes', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({
-          tipo: 'MODIFICACION_VARIANTE',
-          usuario: user?.username || 'bodega',
-          detalles: `Solicitud de modificación de imágenes de variante: ${activeVariant.sku}`,
-          valorAfectado: JSON.stringify({
-            variantId: activeVariant.id,
-            imagenUrl: JSON.stringify(photoList)
-          })
-        })
-      });
-
-      if (res.ok) {
-        const newSol = await res.json();
-        setSolicitudes(prev => [newSol, ...prev]);
-        alert("✅ Solicitud enviada. La modificación requiere aprobación del Administrador.");
-        setGalleryModalOpen(false);
-        setNewPhotoUrl("");
-      } else {
-        alert("❌ Error al enviar la solicitud al administrador.");
-      }
-      return;
-    }
-
-    const res = await fetch('/api/variants', {
-      method: 'PATCH',
+    const res = await fetch('/api/solicitudes', {
+      method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ id: activeVariant.id, imagenUrl: JSON.stringify(photoList) })
+      body: JSON.stringify({
+        tipo: 'MODIFICACION_VARIANTE',
+        usuario: user?.username || 'bodega',
+        detalles: `Solicitud de modificación de imágenes de variante: ${activeVariant.sku}`,
+        valorAfectado: JSON.stringify({
+          variantId: activeVariant.id,
+          imagenUrl: JSON.stringify(photoList)
+        })
+      })
     });
+
     if (res.ok) {
-      const updatedVar = await res.json();
-      setProducts(prev => prev.map(p => ({
-        ...p, variants: p.variants.map(v => v.id === updatedVar.id ? updatedVar : v)
-      })));
+      const newSol = await res.json();
+      setSolicitudes(prev => [newSol, ...prev]);
+      alert("✅ Solicitud enviada. La modificación requiere aprobación del Administrador.");
       setGalleryModalOpen(false);
       setNewPhotoUrl("");
+    } else {
+      alert("❌ Error al enviar la solicitud al administrador.");
     }
   };
 
@@ -981,7 +937,7 @@ export default function BodegaDashboard() {
                 <div className="absolute right-0 top-full mt-2 w-96 max-h-96 overflow-y-auto bg-white dark:bg-zinc-900 rounded-2xl shadow-2xl border border-zinc-200 dark:border-zinc-800 z-50">
                   <div className="px-4 py-3 border-b dark:border-zinc-800 flex items-center justify-between sticky top-0 bg-white dark:bg-zinc-900">
                     <h4 className="font-black text-sm dark:text-white">Notificaciones</h4>
-                    {notifications.some(n => !n.leida) && (
+                    {!soloVer && notifications.some(n => !n.leida) && (
                       <button
                         onClick={async () => {
                           const token = localStorage.getItem('sandav_token');
@@ -1031,7 +987,7 @@ export default function BodegaDashboard() {
             <Download className="w-5 h-5" />
             Exportar CSV
           </button>
-          <button
+          {!soloVer && <button
             onClick={() => {
               setIsProductModalOpen(!isProductModalOpen);
               if (!isProductModalOpen) {
@@ -1045,7 +1001,7 @@ export default function BodegaDashboard() {
           >
             <Plus className="w-5 h-5" />
             {isProductModalOpen ? 'Cerrar Formulario' : 'Nuevo Producto Base'}
-          </button>
+          </button>}
             </>
           )}
         </div>
@@ -1244,20 +1200,18 @@ export default function BodegaDashboard() {
                 </table>
               </div>
 
-              {user?.rol !== 'admin' && (
-                <div className="bg-amber-50 border border-amber-200 dark:bg-amber-950/30 dark:border-amber-800/40 rounded-2xl p-4 flex items-center gap-3 text-amber-800 dark:text-amber-300 text-xs">
-                  <FileText className="w-5 h-5 flex-shrink-0 text-amber-600 dark:text-amber-400" />
-                  <div>
-                    <span className="font-black uppercase tracking-wider block text-[11px]">Informes para Autorización</span>
-                    Si dejas el precio vacío, el administrador lo asignará desde su panel.
-                  </div>
+              <div className="bg-amber-50 border border-amber-200 dark:bg-amber-950/30 dark:border-amber-800/40 rounded-2xl p-4 flex items-center gap-3 text-amber-800 dark:text-amber-300 text-xs">
+                <FileText className="w-5 h-5 flex-shrink-0 text-amber-600 dark:text-amber-400" />
+                <div>
+                  <span className="font-black uppercase tracking-wider block text-[11px]">Informes para Autorización</span>
+                  Si dejas el precio vacío, el administrador lo asignará desde su panel.
                 </div>
-              )}
+              </div>
 
               <div className="flex justify-end gap-3 pt-2">
                 <button onClick={() => { setNewProductStep(1); }} className="px-6 py-3.5 bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 font-black rounded-xl text-xs uppercase tracking-widest hover:bg-zinc-200 transition-all">← Volver</button>
                 <button onClick={handleSubmitVariants} className="px-8 py-3.5 bg-primary text-primary-foreground font-black rounded-xl shadow-lg hover:-translate-y-0.5 transition-all flex items-center gap-2 text-xs uppercase tracking-widest">
-                  <CheckCircle className="w-4 h-4" /> {user?.rol === 'admin' ? `Crear ${newVariantRows.length} Variante(s)` : `Enviar Informe (${newVariantRows.length} Variantes)`}
+                  <CheckCircle className="w-4 h-4" /> Enviar Informe ({newVariantRows.length} Variantes)
                 </button>
               </div>
             </div>
@@ -1676,7 +1630,7 @@ export default function BodegaDashboard() {
                       )}
                     </div>
                   </div>
-                  {!(currentTab === 'inventario' && !urlBodegaId) && (
+                  {!sinAcciones && (
                   <div className="flex items-center gap-2">
                     <button
                       onClick={() => { setCodeChangeProduct(p); setCodeChangeNewCode(p.codigoBase); setCodeChangeMotivo(""); setCodeChangeModalOpen(true); }}
@@ -1722,7 +1676,7 @@ export default function BodegaDashboard() {
                         {currentTab === 'inventario' && !urlBodegaId && (
                           <th className="px-4 py-3 text-[10px] font-black text-zinc-400 uppercase tracking-widest">Ubicación</th>
                         )}
-                        {!(currentTab === 'inventario' && !urlBodegaId) && (
+                        {!sinAcciones && (
                           <th className="px-4 py-3 text-[10px] font-black text-zinc-400 uppercase tracking-widest">Acciones</th>
                         )}
                       </tr>
@@ -1797,7 +1751,7 @@ export default function BodegaDashboard() {
                                 </div>
                               </td>
                             )}
-                            {!(currentTab === 'inventario' && !urlBodegaId) && (
+                            {!sinAcciones && (
                             <td className="px-4 py-4">
                               <div className="flex gap-2">
                                 <button onClick={() => { setActiveVariant(v); setPhotoList(parseImages(v.imagenUrl)); setGalleryModalOpen(true); }} className="p-1.5 bg-blue-100 text-blue-600 dark:bg-blue-500/10 dark:text-blue-400 hover:bg-blue-500 hover:text-white rounded-md transition-all" title="Gestionar Galería Fotográfica"><ImageIcon className="w-3.5 h-3.5" /></button>
@@ -1825,7 +1779,7 @@ export default function BodegaDashboard() {
               <ArrowRightLeft className="w-8 h-8" />
               Transferencia entre Bodegas
             </h3>
-            <p className="font-bold text-blue-600 dark:text-blue-500 opacity-80 mt-2">Selecciona un producto, la bodega destino y la cantidad a trasladar.</p>
+            <p className="font-bold text-blue-600 dark:text-blue-500 opacity-80 mt-2">{soloVer ? 'Transferencias pendientes de esta bodega.' : 'Selecciona un producto, la bodega destino y la cantidad a trasladar.'}</p>
           </div>
 
           {bodegaId ? (
@@ -1848,7 +1802,7 @@ export default function BodegaDashboard() {
                             <p className="text-sm font-black dark:text-white">{s.detalles}</p>
                             <p className="text-[11px] text-zinc-500 mt-1">De: <span className="font-black text-amber-700">{origen?.nombre || 'Desconocida'}</span> — {new Date(s.fecha).toLocaleString()}</p>
                           </div>
-                          <div className="flex gap-2 flex-shrink-0">
+                          {!soloVer && <div className="flex gap-2 flex-shrink-0">
                             <button
                               onClick={() => handleAcceptTransfer(s.id)}
                               className="px-4 py-2 bg-emerald-500 text-white font-black text-xs rounded-xl hover:bg-emerald-600 transition-all"
@@ -1861,7 +1815,7 @@ export default function BodegaDashboard() {
                             >
                               ✗ Rechazar
                             </button>
-                          </div>
+                          </div>}
                         </div>
                       );
                     })}
@@ -1896,6 +1850,11 @@ export default function BodegaDashboard() {
                 </div>
               )}
 
+              {soloVer && incomingTransfers.length === 0 && outgoingTransfers.length === 0 && (
+                <p className="py-10 text-center text-zinc-500">No hay transferencias pendientes en esta bodega.</p>
+              )}
+
+              {!soloVer && <>
               {/* FORMULARIO ENVIAR - MULTI-SELECCIÓN */}
               <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-100 dark:border-zinc-800 overflow-hidden">
                 <div className="px-6 py-4 border-b dark:border-zinc-800 flex items-center justify-between gap-4">
@@ -2015,6 +1974,7 @@ export default function BodegaDashboard() {
                   </div>
                 );
               })()}
+              </>}
 
               {transferStatus === "success" && (
                 <div className="p-4 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 rounded-xl text-center">
@@ -2042,7 +2002,7 @@ export default function BodegaDashboard() {
                 {notifications.slice(0, 10).map(n => (
                   <div
                     key={n.id}
-                    onClick={() => !n.leida && handleMarkNotificationRead(n.id)}
+                    onClick={() => !soloVer && !n.leida && handleMarkNotificationRead(n.id)}
                     className={`p-4 rounded-xl border dark:border-zinc-800 flex items-start gap-3 transition-all ${!n.leida ? 'bg-primary/5 border-primary/20 cursor-pointer hover:bg-primary/10' : 'bg-zinc-50 dark:bg-zinc-800/30'}`}
                   >
                     <div className={`mt-1 w-2 h-2 rounded-full flex-shrink-0 ${!n.leida ? 'bg-primary' : 'bg-transparent'}`} />

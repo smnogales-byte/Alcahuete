@@ -24,10 +24,16 @@ contraseñas. No ve ventas, clientes ni dinero. Si cambia una contraseña, el du
 
 ## Qué hace el dueño
 
-Su negocio empieza vacío. Es administrador: crea bodegas, productos y empleados, y desde el menú de su
-usuario, en **Trabajar en**, elige Administración, Vender en una bodega, o Bodega e inventario.
+Su negocio empieza vacío. Es administrador: crea bodegas y empleados, fija precios y aprueba solicitudes.
+Desde el menú de su usuario, en **Ir a**, puede ver ventas, bodega y contabilidad, sin cambiar nada en ellas.
+Cada cambio lo hace el usuario de esa área.
 
-Orden para empezar: Bodegas → Bodega e inventario (producto) → Productos (precio) → Vender.
+Orden para empezar:
+
+1. El administrador crea las bodegas y los usuarios, y asigna una bodega a cada vendedor y a cada bodeguero.
+2. Bodega crea los productos. Contabilidad registra las cuentas bancarias.
+3. El administrador pone los precios en Productos.
+4. El vendedor entra con su usuario y factura en su bodega. La venta queda a su nombre.
 
 ## Cómo está hecho
 

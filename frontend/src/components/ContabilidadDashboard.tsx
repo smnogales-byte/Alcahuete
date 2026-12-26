@@ -108,7 +108,7 @@ function MetricBox({ label, amount, icon: Icon, subLabel, type = 'neutral', form
 // --- MAIN DASHBOARD ---
 
 export default function ContabilidadDashboard() {
-  const { user } = useRole();
+  const { user, soloVer } = useRole();
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   
@@ -428,11 +428,8 @@ export default function ContabilidadDashboard() {
   };
 
   const handleDeleteBudget = async (budgetId: string, area: string) => {
-    const isAdmin = user?.rol === 'admin';
-    const action = isAdmin ? 'CONFIRM_DELETE_BUDGET' : 'DELETE_BUDGET';
-    const msg = isAdmin
-      ? `¿Eliminar definitivamente el presupuesto "${area}"?\n⚠️ Esta acción no se puede deshacer.`
-      : `¿Enviar solicitud para eliminar el presupuesto "${area}"?\nEl admin deberá aprobarlo.`;
+    const action = 'DELETE_BUDGET';
+    const msg = `¿Enviar solicitud para eliminar el presupuesto "${area}"?\nEl admin deberá aprobarlo.`;
     if (!confirm(msg)) return;
     try {
       const token = localStorage.getItem('sandav_token');
@@ -442,7 +439,7 @@ export default function ContabilidadDashboard() {
         body: JSON.stringify({ action, payload: { budgetId, usuario: user?.nombre || 'Contabilidad' } })
       });
       if (res.ok) {
-        alert(isAdmin ? '✅ Presupuesto eliminado.' : '✅ Solicitud enviada al administrador para eliminar el presupuesto.');
+        alert('✅ Solicitud enviada al administrador para eliminar el presupuesto.');
         fetchData();
       } else {
         const err = await res.json().catch(() => ({}));
@@ -452,11 +449,8 @@ export default function ContabilidadDashboard() {
   };
 
   const handleDeleteBank = async (bankId: string, name: string) => {
-    const isAdmin = user?.rol === 'admin';
-    const action = isAdmin ? 'CONFIRM_DELETE_BANK_ACCOUNT' : 'DELETE_BANK_ACCOUNT';
-    const msg = isAdmin
-      ? `¿Eliminar definitivamente la cuenta "${name}"?\n⚠️ Esta acción no se puede deshacer.`
-      : `¿Enviar solicitud para eliminar la cuenta "${name}"?\nEl admin deberá aprobarlo.`;
+    const action = 'DELETE_BANK_ACCOUNT';
+    const msg = `¿Enviar solicitud para eliminar la cuenta "${name}"?\nEl admin deberá aprobarlo.`;
     if (!confirm(msg)) return;
     try {
       const token = localStorage.getItem('sandav_token');
@@ -466,7 +460,7 @@ export default function ContabilidadDashboard() {
         body: JSON.stringify({ action, payload: { bankId, usuario: user?.nombre || 'Contabilidad' } })
       });
       if (res.ok) {
-        alert(isAdmin ? '✅ Cuenta bancaria eliminada.' : '✅ Solicitud enviada al administrador para eliminar la cuenta bancaria.');
+        alert('✅ Solicitud enviada al administrador para eliminar la cuenta bancaria.');
         fetchData();
       } else {
         const err = await res.json().catch(() => ({}));
@@ -836,12 +830,12 @@ export default function ContabilidadDashboard() {
                        </div>
                        <h3 className="text-2xl font-black italic uppercase">Registro Maestro de Egresos</h3>
                     </div>
-                    <button 
+                    {!soloVer && <button 
                       onClick={() => setShowExpenseModal(true)}
                       className="flex items-center gap-3 px-8 py-4 bg-zinc-950 dark:bg-zinc-800 text-white rounded-2xl font-black text-[10px] uppercase tracking-widest hover:scale-105 transition-all shadow-xl"
                     >
                       <Plus className="w-4 h-4 text-primary" /> Registrar gasto
-                    </button>
+                    </button>}
                  </div>
                  <table className="w-full">
                     <thead>
@@ -889,9 +883,9 @@ export default function ContabilidadDashboard() {
                        <Archive className="w-4 h-4" /> Archivados ({archivedBudgets.length})
                      </button>
                    )}
-                   <button onClick={() => setShowBudgetModal(!showBudgetModal)} className={`flex items-center gap-3 px-8 py-4 rounded-2xl font-black text-[10px] uppercase tracking-widest transition-all shadow-xl ${showBudgetModal ? 'bg-rose-500 text-white hover:bg-rose-600' : 'bg-primary text-white hover:scale-105'}`}>
+                   {!soloVer && <button onClick={() => setShowBudgetModal(!showBudgetModal)} className={`flex items-center gap-3 px-8 py-4 rounded-2xl font-black text-[10px] uppercase tracking-widest transition-all shadow-xl ${showBudgetModal ? 'bg-rose-500 text-white hover:bg-rose-600' : 'bg-primary text-white hover:scale-105'}`}>
                       {showBudgetModal ? <><X className="w-4 h-4" /> Cancelar</> : <><Plus className="w-4 h-4" /> Nuevo Presupuesto</>}
-                   </button>
+                   </button>}
                 </div>
              </div>
 
@@ -961,12 +955,12 @@ export default function ContabilidadDashboard() {
                                   <span className={`text-[9px] font-black uppercase px-3 py-1.5 rounded-xl ${isOverBudget ? 'bg-rose-500 text-white' : 'bg-emerald-500/10 text-emerald-500'}`}>
                                     {pct.toFixed(0)}% Usado
                                   </span>
-                                  <button onClick={() => handleArchiveBudget(b.id, b.area, !!b.archived)} className={`p-2 rounded-xl transition-all ${b.archived ? 'hover:bg-emerald-500/10 text-amber-500 hover:text-emerald-500' : 'hover:bg-amber-500/10 text-zinc-400 hover:text-amber-500'}`} title={b.archived ? 'Restaurar presupuesto' : 'Archivar presupuesto'}>
+                                  {!soloVer && <button onClick={() => handleArchiveBudget(b.id, b.area, !!b.archived)} className={`p-2 rounded-xl transition-all ${b.archived ? 'hover:bg-emerald-500/10 text-amber-500 hover:text-emerald-500' : 'hover:bg-amber-500/10 text-zinc-400 hover:text-amber-500'}`} title={b.archived ? 'Restaurar presupuesto' : 'Archivar presupuesto'}>
                                     {b.archived ? <ArchiveRestore className="w-4 h-4" /> : <Archive className="w-4 h-4" />}
-                                  </button>
-                                  <button onClick={() => handleDeleteBudget(b.id, b.area)} className="p-2 rounded-xl hover:bg-rose-500/10 text-zinc-400 hover:text-rose-500 transition-all" title="Eliminar presupuesto">
+                                  </button>}
+                                  {!soloVer && <button onClick={() => handleDeleteBudget(b.id, b.area)} className="p-2 rounded-xl hover:bg-rose-500/10 text-zinc-400 hover:text-rose-500 transition-all" title="Eliminar presupuesto">
                                     <Trash2 className="w-4 h-4" />
-                                  </button>
+                                  </button>}
                                </div>
                             </div>
 
@@ -1060,7 +1054,7 @@ export default function ContabilidadDashboard() {
                          <td className="px-6 py-8 text-right font-black text-amber-500 text-lg tracking-tighter">${inc.total.toLocaleString()}</td>
                          <td className="px-6 py-8 text-center">
                            <div className="flex flex-col gap-2 items-center">
-                             <button onClick={() => { 
+                             {!soloVer && <button onClick={() => { 
                                if (selectedReceivable?.id === inc.id && showCollectionModal) {
                                  setShowCollectionModal(false); setSelectedReceivable(null);
                                } else {
@@ -1068,7 +1062,7 @@ export default function ContabilidadDashboard() {
                                }
                              }} className={`px-5 py-2 rounded-xl text-[9px] uppercase font-black tracking-widest transition-all shadow-xl ${selectedReceivable?.id === inc.id && showCollectionModal ? 'bg-rose-500 text-white hover:bg-rose-600 shadow-rose-500/20' : 'bg-amber-500 text-white hover:bg-amber-600 shadow-amber-500/20'}`}>
                                {selectedReceivable?.id === inc.id && showCollectionModal ? 'Cancelar' : 'Abonar'}
-                             </button>
+                             </button>}
                              
                              {inc.payments && inc.payments.length > 0 && (
                                <div className="flex flex-col gap-1 mt-2">
@@ -1170,12 +1164,12 @@ export default function ContabilidadDashboard() {
                       <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest mt-1">Sueldos, Servicios, Deudas autorizadas por el administrador</p>
                     </div>
                  </div>
-                 <button 
+                 {!soloVer && <button 
                    onClick={() => setShowPayableModal(!showPayableModal)}
                    className={`flex items-center gap-3 px-8 py-4 rounded-2xl font-black text-[10px] uppercase tracking-widest transition-all shadow-xl ${showPayableModal ? 'bg-rose-500 text-white hover:bg-rose-600' : 'bg-zinc-950 dark:bg-zinc-800 text-white hover:bg-rose-600'}`}
                  >
                    {showPayableModal ? <><X className="w-4 h-4" /> Cancelar</> : <><Plus className="w-4 h-4" /> Registrar Obligación</>}
-                 </button>
+                 </button>}
               </div>
 
               {/* FORMULARIO CUENTA POR PAGAR INLINE */}
@@ -1381,12 +1375,12 @@ export default function ContabilidadDashboard() {
              <div>
                 <div className="flex justify-between items-center mb-6">
                    <h3 className="text-3xl font-black uppercase italic dark:text-white">Cuentas Bancarias <span className="text-primary">& Efectivo</span></h3>
-                   <button 
+                   {!soloVer && <button 
                      onClick={() => setShowBankModal(!showBankModal)}
                      className={`flex items-center gap-3 px-8 py-4 rounded-2xl font-black text-[10px] uppercase tracking-widest transition-all shadow-xl ${showBankModal ? 'bg-rose-500 text-white hover:bg-rose-600' : 'bg-primary text-white hover:scale-105 shadow-primary/20'}`}
                    >
                      {showBankModal ? <><X className="w-4 h-4" /> Cancelar</> : <><Plus className="w-4 h-4" /> Registrar cuenta</>}
-                   </button>
+                   </button>}
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                    {bankAccounts.map((b: any) => (
@@ -1398,9 +1392,9 @@ export default function ContabilidadDashboard() {
                                <div className="px-4 py-1.5 bg-zinc-100 dark:bg-zinc-800 rounded-full text-[10px] font-black uppercase tracking-widest text-primary">{b.type}</div>
                                 <div className="flex items-center gap-2">
                                    {b.lastDigits && <span className="text-[10px] font-bold text-zinc-400">****-{b.lastDigits}</span>}
-                                   <button onClick={() => handleDeleteBank(b.id, b.name)} className="p-2 rounded-xl hover:bg-rose-500/10 text-zinc-400 hover:text-rose-500 transition-all" title="Eliminar cuenta">
+                                   {!soloVer && <button onClick={() => handleDeleteBank(b.id, b.name)} className="p-2 rounded-xl hover:bg-rose-500/10 text-zinc-400 hover:text-rose-500 transition-all" title="Eliminar cuenta">
                                      <Trash2 className="w-4 h-4" />
-                                   </button>
+                                   </button>}
                                 </div>
                             </div>
                            <h4 className="text-2xl font-black italic mb-1 dark:text-white capitalize">{b.name}</h4>
@@ -1449,12 +1443,12 @@ export default function ContabilidadDashboard() {
                       <h3 className="text-3xl font-black uppercase italic dark:text-white">Préstamos <span className="text-rose-500">Bancarios</span></h3>
                       <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest mt-1">Obligaciones financieras activas</p>
                    </div>
-                   <button 
+                   {!soloVer && <button 
                      onClick={() => setShowDebtModal(!showDebtModal)}
                      className={`flex items-center gap-3 px-8 py-4 rounded-2xl font-black text-[10px] uppercase tracking-widest transition-all shadow-xl ${showDebtModal ? 'bg-rose-500 text-white hover:bg-rose-600' : 'bg-zinc-950 dark:bg-zinc-800 text-white hover:bg-rose-600'}`}
                    >
                      {showDebtModal ? <><X className="w-4 h-4" /> Cancelar</> : <><Plus className="w-4 h-4" /> Nuevo Préstamo</>}
-                   </button>
+                   </button>}
                 </div>
 
                 {/* FORMULARIO NUEVO PRÉSTAMO INLINE CON CÁLCULO DE INTERÉS */}
@@ -1745,13 +1739,13 @@ export default function ContabilidadDashboard() {
                                  </div>
                                  <div className="flex items-center gap-4">
                                     <span className="text-xl font-black text-emerald-600">${pago.monto.toLocaleString()}</span>
-                                    <button 
+                                    {!soloVer && <button 
                                       onClick={() => cancelDebtPayment(pago.id)}
                                       className="p-2 rounded-xl hover:bg-rose-500/10 text-zinc-400 hover:text-rose-500 transition-all"
                                       title="Cancelar este pago"
                                     >
                                       <Trash2 className="w-4 h-4" />
-                                    </button>
+                                    </button>}
                                  </div>
                               </div>
                             ))}
@@ -1855,7 +1849,7 @@ export default function ContabilidadDashboard() {
                                     </td>
                                     <td className="px-6 py-6">
                                        <div className="flex items-center gap-2 justify-center">
-                                         {!isPaid ? (
+                                         {!isPaid ? !soloVer && (
                                            <button 
                                              onClick={() => openDebtPayModal(d)}
                                              className="px-4 py-2 bg-emerald-500 text-white rounded-xl font-black text-[9px] uppercase hover:bg-emerald-600 transition-all shadow-lg shadow-emerald-500/20"
@@ -1926,9 +1920,9 @@ export default function ContabilidadDashboard() {
                   <div className="p-16 border-4 border-dashed border-rose-200 dark:border-rose-900/30 rounded-[3rem] text-center space-y-4">
                      <Building2 className="w-16 h-16 text-zinc-300 mx-auto" />
                      <p className="font-black text-zinc-400 uppercase text-sm italic">Sin obligaciones bancarias registradas</p>
-                     <button onClick={() => setShowDebtModal(true)} className="px-8 py-3 bg-primary text-white rounded-2xl font-black text-[10px] uppercase shadow-lg shadow-primary/25">
+                     {!soloVer && <button onClick={() => setShowDebtModal(true)} className="px-8 py-3 bg-primary text-white rounded-2xl font-black text-[10px] uppercase shadow-lg shadow-primary/25">
                         Registrar Primer Préstamo
-                     </button>
+                     </button>}
                   </div>
                 )}
              </div>

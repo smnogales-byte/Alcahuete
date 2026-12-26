@@ -73,13 +73,15 @@ function getBodegaItems(userBodegas: { id: string; nombre: string }[]): NavItem[
 
 /** Secciones del rol actual, con la activa marcada. La usan el menú lateral, la barra superior y la inferior. */
 export function useNavItems(): (NavItem & { isActive: boolean })[] {
-  const { role, userBodegas } = useRole();
+  const { role, userBodegas, soloVer } = useRole();
   const searchParams = useSearchParams();
   const currentTab = searchParams.get('tab');
   const currentBodega = searchParams.get('bodega');
-  const defaultTab = DEFAULT_TABS[role] || 'dashboard';
+  const defaultTab = soloVer && role === 'ventas' ? 'historial' : DEFAULT_TABS[role] || 'dashboard';
 
-  const items = role === 'bodega' ? getBodegaItems(userBodegas) : (ROLE_NAV_ITEMS[role] || ROLE_NAV_ITEMS['ventas']);
+  const todos = role === 'bodega' ? getBodegaItems(userBodegas) : (ROLE_NAV_ITEMS[role] || ROLE_NAV_ITEMS['ventas']);
+  // Vender es solo de los vendedores: el administrador ve el historial y el inventario.
+  const items = soloVer ? todos.filter((item) => item.path !== '/?tab=pos') : todos;
 
   return items.map((item) => {
     const params = new URLSearchParams(item.path.split('?')[1] || '');

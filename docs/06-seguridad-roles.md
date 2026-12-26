@@ -1,5 +1,23 @@
 # 06 — Seguridad y Roles
 
+## Quién cambia qué (13.3.0)
+
+El servidor revisa el rol en cada acción (`requireRole` y `alAprobar` en `backend/src/middleware/auth.ts`).
+
+| Acción | Quién la hace |
+|---|---|
+| Vender, registrar clientes, pedir notas de crédito | `ventas`, solo en sus bodegas asignadas |
+| Crear productos y variantes, transferir, pedir ajustes de existencias | `bodega` |
+| Gastos, presupuestos, cuentas, préstamos y bancos | `contabilidad` |
+| Registrar abonos | `ventas` y `contabilidad`; los aprueba `admin` |
+| Usuarios, bodegas, categorías, precios, ajustes y aprobaciones | `admin` |
+
+El administrador ve ventas, bodega y contabilidad sin poder cambiarlas. Lo que se guarda allí al aprobar una
+solicitud exige que la solicitud exista y esté pendiente. El vendedor de cada venta sale de su sesión, y un
+usuario con ventas no se elimina, se desactiva.
+
+> Lo que sigue describe la V11 y se conserva como historia.
+
 ## Visión General
 
 Alcahuete V11 usa un sistema de **autenticación local hardcodeada**. No hay JWT, sesiones HTTP ni middleware de autenticación en el backend. El control de acceso es **visual** — cada rol ve solo los componentes y datos que le corresponden.

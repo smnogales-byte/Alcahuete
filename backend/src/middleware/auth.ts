@@ -1,6 +1,6 @@
 import { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
-import { clienteDe, enNegocio } from "../config/database";
+import { clienteDe, enNegocio, prisma } from "../config/database";
 import { negocioService } from "../services/negocio.service";
 import { superAdminService } from "../services/superAdmin.service";
 
@@ -42,6 +42,8 @@ function leerToken(req: Request): TokenNegocio | TokenPanel | null {
     return null;
   }
 }
+
+export const SOLO_VER = "El administrador puede ver esta área, pero los cambios los hace el usuario encargado.";
 
 const RUTAS_CON_CLAVE_TEMPORAL = ["/auth/verify", "/auth/change-password"];
 
@@ -114,9 +116,24 @@ export function requireRole(...roles: string[]) {
     }
 
     if (!roles.includes(user.rol)) {
-      return res.status(403).json({ error: "No tienes permiso para esta acción" });
+      return res.status(403).json({ error: user.rol === "admin" ? SOLO_VER : "No tienes permiso para esta acción" });
     }
 
     next();
+  };
+}
+
+/** El administrador solo guarda en el área de otro rol al aprobar una solicitud pendiente de ese tipo. */
+export function alAprobar(tipo: string) {
+  return async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      if ((req as any).user.rol !== "admin") return next();
+      const id = req.body?.solicitudId;
+      const solicitud = typeof id === "string" ? await prisma.solicitud.findUnique({ where: { id } }) : null;
+      if (solicitud?.tipo !== tipo || solicitud.estado !== "pendiente") return res.status(403).json({ error: SOLO_VER });
+      next();
+    } catch (e) {
+      next(e);
+    }
   };
 }

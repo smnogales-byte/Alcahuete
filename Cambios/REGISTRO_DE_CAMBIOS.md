@@ -4,7 +4,24 @@
 > Cada cambio nuevo se agrega al inicio de la tabla con: fecha, quién lo pidió,
 > qué se hizo, archivos tocados y estado.
 
-## Último cambio: 13.2.0 — Cada negocio entra con su nombre
+## Último cambio: 13.3.0 — Cada rol trabaja en su área
+
+| Campo | Detalle |
+|-------|---------|
+| **Fecha** | 2026-12-26 |
+| **Solicitado por** | ALEJANDRO |
+| **Descripción** | El administrador puede ver ventas, bodega y contabilidad, pero no editarlas. Cada cambio lo hace el usuario de esa área. |
+
+- Solo los vendedores facturan, en la bodega que tienen asignada, y la venta queda a su nombre.
+- El administrador ve quién vendió en el Libro Diario de Ventas y en el detalle de cada factura.
+- El administrador conserva usuarios, bodegas, categorías, precios, ajustes y aprobaciones, y ahora ve contabilidad completa.
+- Al crear un vendedor o un usuario de bodega hay que elegir su bodega. Antes parecía elegida y quedaba vacía.
+- Un vendedor con bodega solo en "Bodegas Adicionales" ahora vende en ella.
+- Un usuario con ventas se desactiva, no se elimina, para conservar quién vendió.
+
+---
+
+## 13.2.0 — Cada negocio entra con su nombre
 
 | Campo | Detalle |
 |-------|---------|

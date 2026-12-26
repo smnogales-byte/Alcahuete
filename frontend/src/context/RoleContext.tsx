@@ -20,8 +20,10 @@ export interface AuthUser {
 interface RoleContextType {
   role: UserRole;
   user: AuthUser | null;
-  /** El administrador puede trabajar en cualquier área de su negocio; su cuenta sigue siendo de administrador. */
+  /** El administrador puede entrar a ver cualquier área de su negocio, sin cambiar nada en ella. */
   cambiarArea: (area: UserRole) => void;
+  /** Es administrador: en ventas, bodega y contabilidad solo mira. */
+  soloVer: boolean;
   recargarBodegas: () => void;
   roleColor: string;
   isAuthenticated: boolean;
@@ -50,7 +52,7 @@ const ROLE_COLORS: Record<string, string> = {
 
 const AREA = 'alcahuete_area';
 
-/** Área donde trabaja la persona: la de su rol, o la que eligió si es administrador. */
+/** Área que se muestra: la de su rol, o la que eligió ver si es administrador. */
 const areaDe = (rol: UserRole) => (rol === 'admin' && localStorage.getItem(AREA)) || rol;
 
 function getRoleColor(role: UserRole): string {
@@ -212,7 +214,7 @@ export function RoleProvider({ children }: { children: React.ReactNode }) {
   const [themeUpdateCounter, setThemeUpdateCounter] = useState(0);
   const [selectedBodegaId, setSelectedBodegaId] = useState<string | null>(() => localStorage.getItem('sandav_active_bodega'));
 
-  // El administrador trabaja en todas las bodegas de su negocio, aunque no tenga una asignada.
+  // El administrador ve todas las bodegas de su negocio, aunque no tenga una asignada.
   const [todasLasBodegas, setTodasLasBodegas] = useState<{ id: string; nombre: string }[]>([]);
   const adminId = user?.rol === 'admin' && !user.debeCambiarClave ? user.id : null;
   const recargarBodegas = useCallback(() => {
@@ -255,6 +257,7 @@ export function RoleProvider({ children }: { children: React.ReactNode }) {
       role,
       user,
       cambiarArea,
+      soloVer: user?.rol === 'admin',
       recargarBodegas,
       roleColor: getRoleColor(role),
       isAuthenticated,

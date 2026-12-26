@@ -13,15 +13,13 @@ interface TopBarProps {
 }
 
 export default function TopBar({ onMenuToggle }: TopBarProps) {
-  const { role: area, user, logout, cambiarArea, recargarBodegas, userBodegas, activeBodegaId, setActiveBodegaId } = useRole();
+  const { role: area, user, logout, cambiarArea, recargarBodegas } = useRole();
   const role = user?.rol || area;
   const navigate = useNavigate();
-  const irA = (destino: string, bodegaId?: string) => {
+  const irA = (destino: string) => {
     setShowUserMenu(false);
-    if (bodegaId) setActiveBodegaId(bodegaId);
     cambiarArea(destino);
-    // En Bodega se abre una bodega concreta: ahí están las acciones, el inventario general solo se consulta.
-    navigate(destino === 'bodega' ? `/?tab=inventario&bodega=${activeBodegaId}` : '/');
+    navigate('/');
   };
   const opcionDeArea = 'w-full text-left px-4 py-3 rounded-xl text-sm hover:bg-primary/10 hover:text-primary transition-colors';
   const [solicitudes, setSolicitudes] = useState<Solicitud[]>([]);
@@ -198,14 +196,10 @@ export default function TopBar({ onMenuToggle }: TopBarProps) {
             <div className="absolute top-full right-0 mt-2 w-60 bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-100 dark:border-zinc-800 shadow-2xl p-2 z-50 max-h-[80dvh] overflow-y-auto">
               {role === 'admin' && (
                 <div className="border-b border-zinc-100 dark:border-zinc-800 pb-2 mb-2">
-                  <p className="px-4 pt-2 pb-1 text-xs text-zinc-400">Trabajar en</p>
-                  <button type="button" onClick={() => irA('admin')} className={`${opcionDeArea} ${area === 'admin' ? 'font-semibold text-zinc-900' : 'text-zinc-700'}`}>Administración</button>
-                  {userBodegas.map((b) => (
-                    <button key={b.id} type="button" onClick={() => irA('ventas', b.id)} className={`${opcionDeArea} ${area === 'ventas' && activeBodegaId === b.id ? 'font-semibold text-zinc-900' : 'text-zinc-700'}`}>Vender en {b.nombre}</button>
+                  <p className="px-4 pt-2 pb-1 text-xs text-zinc-400">Ir a</p>
+                  {[['admin', 'Administración'], ['ventas', 'Ver ventas'], ['bodega', 'Ver bodega e inventario'], ['contabilidad', 'Ver contabilidad']].map(([destino, nombre]) => (
+                    <button key={destino} type="button" onClick={() => irA(destino)} className={`${opcionDeArea} ${area === destino ? 'font-semibold text-zinc-900' : 'text-zinc-700'}`}>{nombre}</button>
                   ))}
-                  {userBodegas.length > 0
-                    ? <button type="button" onClick={() => irA('bodega')} className={`${opcionDeArea} ${area === 'bodega' ? 'font-semibold text-zinc-900' : 'text-zinc-700'}`}>Bodega e inventario</button>
-                    : <p className="px-4 py-2 text-sm text-zinc-500">Para vender y manejar inventario, primero crea una bodega en Bodegas.</p>}
                 </div>
               )}
               <button

@@ -20,7 +20,7 @@ import { settingsController } from "../controllers/settings.controller";
 import { solicitudesController } from "../controllers/solicitudes.controller";
 import { usersController } from "../controllers/users.controller";
 import { variantsController } from "../controllers/variants.controller";
-import { authMiddleware, requireRole, volverAlNegocio } from "../middleware/auth";
+import { alAprobar, authMiddleware, requireRole, volverAlNegocio } from "../middleware/auth";
 
 import { notificationsController } from "../controllers/notifications.controller";
 import { cuentasPagarController } from "../controllers/cuentasPagar.controller";
@@ -70,9 +70,9 @@ router.delete("/bodegas/:id", authMiddleware, requireRole("admin"), bodegasContr
 router.get("/bodegas/all", authMiddleware, bodegasController.listAll);
 router.get("/bodegas/:bodegaId/products", authMiddleware, bodegasController.listByBodega);
 router.get("/bodegas/:bodegaId/stock", authMiddleware, bodegasController.getStock);
-router.post("/bodegas/transferir", authMiddleware, requireRole("admin", "bodega"), bodegasController.transferir);
-router.post("/bodegas/aceptar-transferencia", authMiddleware, requireRole("admin", "bodega"), bodegasController.aceptarTransferencia);
-router.post("/bodegas/rechazar-transferencia", authMiddleware, requireRole("admin", "bodega"), bodegasController.rechazarTransferencia);
+router.post("/bodegas/transferir", authMiddleware, requireRole("bodega"), bodegasController.transferir);
+router.post("/bodegas/aceptar-transferencia", authMiddleware, requireRole("bodega"), bodegasController.aceptarTransferencia);
+router.post("/bodegas/rechazar-transferencia", authMiddleware, requireRole("bodega"), bodegasController.rechazarTransferencia);
 
 // ── Categorías ────────────────────────────────────────────
 router.get("/categories", authMiddleware, categoriesController.list);
@@ -83,35 +83,37 @@ router.delete("/categories/:id", authMiddleware, requireRole("admin"), categorie
 
 // ── Cuentas bancarias ───────────────────────────────────────
 router.get("/bank-accounts", authMiddleware, bankAccountsController.list);
-router.post("/bank-accounts", authMiddleware, requireRole("admin", "contabilidad"), bankAccountsController.create);
+router.post("/bank-accounts", authMiddleware, requireRole("contabilidad"), bankAccountsController.create);
 
 // ── Clientes ────────────────────────────────────────────────
 router.get("/clients/consumidor-final", authMiddleware, clientsController.getConsumidorFinal);
 router.get("/clients", authMiddleware, clientsController.list);
-router.post("/clients", authMiddleware, clientsController.create);
+router.post("/clients", authMiddleware, requireRole("ventas", "admin"), alAprobar("registro_cliente"), clientsController.create);
 
 // ── Finanzas ────────────────────────────────────────────────
 router.get("/finances", authMiddleware, requireRole("contabilidad", "admin"), financesController.summary);
-router.post("/finances", authMiddleware, requireRole("contabilidad", "admin"), financesController.createExpense);
+router.post("/finances", authMiddleware, requireRole("contabilidad"), financesController.createExpense);
 router.post("/finances/manage", authMiddleware, requireRole("contabilidad", "admin"), financesManageController.manage);
 
 // ── Productos ───────────────────────────────────────────────
 router.get("/products", authMiddleware, productsController.list);
-router.post("/products", authMiddleware, requireRole("bodega", "admin"), productsController.create);
-router.post("/products/bulk", authMiddleware, requireRole("bodega", "admin"), productsController.createBulk);
+router.post("/products", authMiddleware, requireRole("bodega"), productsController.create);
+router.post("/products/bulk", authMiddleware, requireRole("bodega"), productsController.createBulk);
 router.patch("/products", authMiddleware, requireRole("admin"), productsController.update);
 router.delete("/products/:id", authMiddleware, requireRole("admin"), productsController.remove);
 
 // ── Ventas ──────────────────────────────────────────────────
 router.get("/sales", authMiddleware, salesController.list);
-router.post("/sales", authMiddleware, salesController.create);
+router.post("/sales", authMiddleware, requireRole("ventas"), salesController.create);
 
 // ── Pagos (con subida de comprobante) ───────────────────────
 router.post(
   "/sales/payments",
   authMiddleware,
+  requireRole("ventas", "contabilidad", "admin"),
   recibirComprobante,
   volverAlNegocio,
+  alAprobar("pago_venta"),
   paymentsController.record
 );
 router.get("/comprobantes/:archivo", authMiddleware, requireRole("admin", "ventas", "contabilidad"), verComprobante);
@@ -122,35 +124,35 @@ router.post("/settings", authMiddleware, requireRole("admin"), settingsControlle
 
 // ── Solicitudes (bandeja de aprobaciones) ───────────────────
 router.get("/solicitudes", authMiddleware, solicitudesController.list);
-router.post("/solicitudes", authMiddleware, solicitudesController.create);
+router.post("/solicitudes", authMiddleware, requireRole("ventas", "bodega", "contabilidad"), solicitudesController.create);
 router.patch("/solicitudes", authMiddleware, requireRole("admin"), solicitudesController.updateEstado);
 
 // ── Cuentas por Pagar ──────────────────────────────────────
 router.get("/cuentas-pagar", authMiddleware, requireRole("contabilidad", "admin"), cuentasPagarController.getAll);
 router.get("/cuentas-pagar/:id", authMiddleware, requireRole("contabilidad", "admin"), cuentasPagarController.getById);
-router.post("/cuentas-pagar", authMiddleware, requireRole("contabilidad", "admin"), cuentasPagarController.create);
+router.post("/cuentas-pagar", authMiddleware, requireRole("contabilidad"), cuentasPagarController.create);
 router.post("/cuentas-pagar/:id/approve", authMiddleware, requireRole("admin"), cuentasPagarController.approve);
 router.post("/cuentas-pagar/:id/reject", authMiddleware, requireRole("admin"), cuentasPagarController.reject);
-router.post("/cuentas-pagar/:id/pay", authMiddleware, requireRole("contabilidad", "admin"), cuentasPagarController.registerPayment);
-router.post("/cuentas-pagar/:id/mark-paid", authMiddleware, requireRole("contabilidad", "admin"), cuentasPagarController.markAsPaid);
+router.post("/cuentas-pagar/:id/pay", authMiddleware, requireRole("contabilidad"), cuentasPagarController.registerPayment);
+router.post("/cuentas-pagar/:id/mark-paid", authMiddleware, requireRole("contabilidad"), cuentasPagarController.markAsPaid);
 router.delete("/cuentas-pagar/:id", authMiddleware, requireRole("admin"), cuentasPagarController.delete);
 router.get("/cuentas-pagar-solicitudes/pendientes", authMiddleware, requireRole("admin"), cuentasPagarController.getSolicitudesPendientes);
 
 // ── Préstamos / Pagos de Deuda ─────────────────────────────
 router.get("/debts", authMiddleware, requireRole("contabilidad", "admin"), debtPaymentsController.getAll);
 router.get("/debts/:debtId/payments", authMiddleware, requireRole("contabilidad", "admin"), debtPaymentsController.getByDebtId);
-router.post("/debts/:debtId/pay", authMiddleware, requireRole("contabilidad", "admin"), debtPaymentsController.registerPayment);
-router.post("/debts/payments/:paymentId/cancel", authMiddleware, requireRole("contabilidad", "admin"), debtPaymentsController.cancelPayment);
+router.post("/debts/:debtId/pay", authMiddleware, requireRole("contabilidad"), debtPaymentsController.registerPayment);
+router.post("/debts/payments/:paymentId/cancel", authMiddleware, requireRole("contabilidad"), debtPaymentsController.cancelPayment);
 
 // ── Variantes ───────────────────────────────────────────────
-router.post("/variants", authMiddleware, requireRole("bodega", "admin"), variantsController.create);
+router.post("/variants", authMiddleware, requireRole("bodega"), variantsController.create);
 router.patch("/variants", authMiddleware, requireRole("admin"), variantsController.update);
 router.delete("/variants/:id", authMiddleware, requireRole("admin"), variantsController.remove);
 
 // ── Notificaciones ─────────────────────────────────────────
 router.get("/notifications/:bodegaId", authMiddleware, notificationsController.list);
 router.get("/notifications/:bodegaId/unread", authMiddleware, notificationsController.unreadCount);
-router.post("/notifications/mark-read", authMiddleware, notificationsController.markRead);
-router.post("/notifications/mark-all-read", authMiddleware, notificationsController.markAllRead);
+router.post("/notifications/mark-read", authMiddleware, requireRole("bodega"), notificationsController.markRead);
+router.post("/notifications/mark-all-read", authMiddleware, requireRole("bodega"), notificationsController.markAllRead);
 
 export default router;

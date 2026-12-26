@@ -13,7 +13,7 @@ export default function DashboardLayout({
   children: React.ReactNode;
 }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const { role } = useRole();
+  const { role, soloVer } = useRole();
   const simple = role !== 'ventas'; // Ventas ya trae sus propias pantallas simples
   const contenido = useNombresDeColumna<HTMLDivElement>(simple);
 
@@ -32,6 +32,9 @@ export default function DashboardLayout({
       <main className="flex-1 flex flex-col min-w-0 transition-all duration-300 lg:ml-60 bg-white">
         <TopBar onMenuToggle={() => setSidebarOpen((prev) => !prev)} />
         <div ref={contenido} className={`flex-1 overflow-y-auto p-4 md:p-6 lg:px-8 lg:pt-2 lg:pb-8 ${simple ? 'estilo-simple' : ''}`}>
+          {soloVer && role !== 'admin' && (
+            <p role="status" className="mb-4 px-4 py-3 rounded-xl bg-zinc-100 text-sm text-zinc-600">Solo lectura. Los cambios los hace el usuario encargado de esta área.</p>
+          )}
           {children}
         </div>
         <BottomNav onMoreClick={() => setSidebarOpen(true)} />
