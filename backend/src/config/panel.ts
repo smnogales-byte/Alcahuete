@@ -12,6 +12,7 @@ export interface Negocio {
   activo: boolean;
   creadoEn: Date;
   ultimoUso: Date | null;
+  limiteSandav: number;
 }
 
 export const basePanel = () => process.env.PANEL_DATABASE || `${baseInicial()}_panel`;
@@ -44,6 +45,8 @@ export async function prepararPanel() {
     // Directorio de la plataforma: cada usuario es único y dice a qué negocio pertenece.
     `CREATE TABLE IF NOT EXISTS usuarios (usuario text PRIMARY KEY, negocio_id text NOT NULL REFERENCES negocios(id) ON DELETE CASCADE)`,
     `ALTER TABLE negocios DROP COLUMN IF EXISTS codigo`,
+    // Cuántos productos puede tener a la vez en la página de Sandav. Tres es la versión gratuita.
+    `ALTER TABLE negocios ADD COLUMN IF NOT EXISTS limite_sandav integer NOT NULL DEFAULT 3`,
     `CREATE TABLE IF NOT EXISTS super_admins (
       id text PRIMARY KEY, username text NOT NULL UNIQUE, nombre text NOT NULL, password text NOT NULL,
       debe_cambiar_clave boolean NOT NULL DEFAULT true, sesion_version integer NOT NULL DEFAULT 0)`,

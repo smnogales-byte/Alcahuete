@@ -42,6 +42,8 @@ router.post("/negocios/:id/estado", responder(async (req) => {
   if (typeof req.body.activo !== "boolean") throw falla("Estado inválido", 400);
   await negocioService.cambiarEstado(req.params.id, req.body.activo, quien(req));
 }));
+router.post("/negocios/:id/limite-sandav", responder((req) =>
+  negocioService.cambiarLimiteSandav(req.params.id, req.body.limite, quien(req))));
 router.post("/negocios/:id/usuarios/:userId/clave", responder((req) =>
   negocioService.cambiarClave(req.params.id, req.params.userId, req.body.clave, quien(req))));
 

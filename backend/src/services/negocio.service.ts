@@ -22,10 +22,13 @@ function exigirNombre(nombre: string) {
   if (normalizar(nombre).length < 3) throw falla("El nombre del negocio lleva al menos 3 letras.");
 }
 
+const LIMITE_MAXIMO = 1000;
+
 const usos = new Map<string, number>();
 
 const SELECCION = `SELECT id, nombre, vende, dueno, dueno_usuario AS "duenoUsuario", telefono,
-  base_datos AS "baseDatos", activo, creado_en AS "creadoEn", ultimo_uso AS "ultimoUso" FROM negocios WHERE listo`;
+  base_datos AS "baseDatos", activo, creado_en AS "creadoEn", ultimo_uso AS "ultimoUso",
+  limite_sandav AS "limiteSandav" FROM negocios WHERE listo`;
 
 export const negocioService = {
   async porId(id: string): Promise<Negocio | null> {
@@ -69,7 +72,18 @@ export const negocioService = {
       select: { id: true, username: true, nombre: true, rol: true, activo: true },
       orderBy: { createdAt: "asc" },
     });
-    return { ...negocio, usuarios };
+    const enSandav = await clienteDe(baseDatos).publicacionSandav.count({ where: { activo: true } }).catch(() => 0);
+    return { ...negocio, usuarios, enSandav };
+  },
+
+  /** Si baja del número que ya tiene enviados, no se retira ninguno: solo no puede mandar más. */
+  async cambiarLimiteSandav(id: string, limite: unknown, quien: string) {
+    const negocio = await this.exigir(id);
+    if (!Number.isInteger(limite) || (limite as number) < 0 || (limite as number) > LIMITE_MAXIMO) {
+      throw falla(`Escribe un número entero de 0 a ${LIMITE_MAXIMO}.`);
+    }
+    await panelDb().$executeRaw`UPDATE negocios SET limite_sandav = ${limite as number}::int WHERE id = ${id}`;
+    await this.anotar(quien, `Cambió de ${negocio.limiteSandav} a ${limite} los productos que ${negocio.nombre} puede tener en Sandav`, id);
   },
 
   async crear(datos: Record<string, unknown>, quien: string) {

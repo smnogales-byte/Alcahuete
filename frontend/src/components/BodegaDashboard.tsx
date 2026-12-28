@@ -6,6 +6,7 @@ import { useRole } from '@/context/RoleContext';
 import { api } from '@/services/api';
 import { Package, Plus, Search, Tag, DollarSign, Barcode, Printer, Download, ArrowUpRight, AlertTriangle, X, Save, Trash2, FileText, Clock, Image as ImageIcon, Warehouse, Edit2, Send, ArrowRightLeft, Bell, CheckCheck, CheckCircle } from 'lucide-react';
 import { Product, Variant, ProductAttribute } from '@/lib/types';
+import { BotonSandav, ResumenSandav, usePublicaciones } from '@/components/PublicarSandav';
 import { columnasDe, datoDe, detalleDeVariante, varianteCoincide } from '@/lib/variantes';
 
 const COLOR_PALETTE = [
@@ -33,6 +34,8 @@ export default function BodegaDashboard() {
   const { user, soloVer, activeBodegaId, setActiveBodegaId, userBodegas } = useRole();
   // El inventario general solo se consulta, y el administrador consulta todo.
   const sinAcciones = soloVer || (currentTab === 'inventario' && !urlBodegaId);
+
+  const sandav = usePublicaciones(soloVer);
 
   const [products, setProducts] = useState<Product[]>([]);
   const [solicitudes, setSolicitudes] = useState<any[]>([]);
@@ -1611,6 +1614,7 @@ export default function BodegaDashboard() {
               </div>}
             </div>}
 
+            {soloVer && <ResumenSandav estado={sandav.estado} error={sandav.error} />}
             {filteredProducts.map(p => (
               <div key={p.id} className="border border-zinc-100 dark:border-zinc-800 rounded-2xl overflow-hidden shadow-sm">
                 <div className="bg-zinc-50 dark:bg-zinc-800/50 px-6 py-4 flex items-center justify-between border-b border-zinc-100 dark:border-zinc-800">
@@ -1630,6 +1634,7 @@ export default function BodegaDashboard() {
                       )}
                     </div>
                   </div>
+                  {soloVer && <BotonSandav producto={p} estado={sandav.estado} onCambio={sandav.setEstado} />}
                   {!sinAcciones && (
                   <div className="flex items-center gap-2">
                     <button

@@ -10,6 +10,7 @@ El servidor revisa el rol en cada acción (`requireRole` y `alAprobar` en `backe
 | Crear productos y variantes, transferir, pedir ajustes de existencias | `bodega` |
 | Gastos, presupuestos, cuentas, préstamos y bancos | `contabilidad` |
 | Registrar abonos | `ventas` y `contabilidad`; los aprueba `admin` |
+| Publicar y retirar productos en Sandav, con sus fotos | `admin`, hasta el límite que pone el super administrador |
 | Usuarios, bodegas, categorías, precios, ajustes y aprobaciones | `admin` |
 
 El administrador ve ventas, bodega y contabilidad sin poder cambiarlas. Lo que se guarda allí al aprobar una

@@ -16,7 +16,21 @@ model Product {
   genero     String? // Ej: Hombre, Mujer, Unisex
   variants   Variant[]
   attributes ProductAttribute[]
+  publicacion PublicacionSandav?
   createdAt  DateTime  @default(now())
+}
+
+/// Productos que el administrador manda a la página de Sandav. El asistente lee de aquí
+/// los que tienen activo = true: ver docs/12-publicar-en-sandav.md antes de cambiarla.
+model PublicacionSandav {
+  id            String   @id @default(cuid())
+  productId     String   @unique
+  product       Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  activo        Boolean  @default(true)
+  fotos         Json     // [{ "vista": "Frente" | "Lateral" | "Atrás", "direccion": "/api/publicaciones/fotos/…" }]
+  enviadoPor    String
+  createdAt     DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
 }
 
 model ProductAttribute {

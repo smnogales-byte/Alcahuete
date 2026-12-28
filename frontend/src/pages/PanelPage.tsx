@@ -21,7 +21,7 @@ interface Negocio {
   activo: boolean; creadoEn: string; ultimoUso: string | null; usuarios: number | null;
 }
 interface Usuario { id: string; username: string; nombre: string; rol: string; activo: boolean }
-type Detalle = Omit<Negocio, 'usuarios'> & { usuarios: Usuario[] };
+type Detalle = Omit<Negocio, 'usuarios'> & { usuarios: Usuario[]; limiteSandav: number; enSandav: number };
 interface Acceso { titulo: string; nombre: string; usuario: string; clave: string }
 type Vista = { en: 'lista' } | { en: 'nuevo' } | { en: 'actividad' } | { en: 'negocio'; id: string } | { en: 'acceso'; acceso: Acceso };
 
@@ -260,6 +260,33 @@ function Editar({ negocio, onCerrar, onListo, fallo }: { negocio: Detalle; onCer
   );
 }
 
+function LimiteSandav({ negocio, onListo, fallo }: { negocio: Detalle; onListo: () => Promise<unknown>; fallo: (e: unknown) => string }) {
+  const [valor, setValor] = useState(String(negocio.limiteSandav));
+  const [aviso, setAviso] = useState({ texto: '', error: false });
+  const [guardando, setGuardando] = useState(false);
+  const enviar = async (e: FormEvent) => {
+    e.preventDefault();
+    setGuardando(true);
+    try {
+      await pedir(`/negocios/${negocio.id}/limite-sandav`, 'POST', { limite: valor.trim() === '' ? null : Number(valor) });
+      await onListo();
+      setAviso({ texto: 'Guardado', error: false });
+    } catch (err) { setAviso({ texto: fallo(err), error: true }); }
+    setGuardando(false);
+  };
+  return (
+    <section className="border border-zinc-200 rounded-2xl p-5 my-4"><h2 className="text-lg font-semibold">Productos en Sandav</h2>
+      <p className="text-zinc-500 mb-4">Tiene {negocio.enSandav} de {negocio.limiteSandav}. La versión gratuita permite 3.</p>
+      <form onSubmit={enviar} className="flex flex-wrap items-end gap-3">
+        <label className="block text-sm text-zinc-500">Cuántos puede publicar
+          <input type="number" inputMode="numeric" min={0} max={1000} step={1} value={valor} onChange={(e) => { setValor(e.target.value); setAviso({ texto: '', error: false }); }} className={`${campo} mt-2`} /></label>
+        <button type="submit" disabled={guardando || valor === String(negocio.limiteSandav)} className={botonPrincipal}>Guardar</button>
+        <span role={aviso.error ? 'alert' : 'status'} className={`text-sm py-3 ${aviso.error ? 'text-rose-700' : 'text-zinc-500'}`}>{aviso.texto}</span>
+      </form>
+    </section>
+  );
+}
+
 function VerNegocio({ id, ir, fallo }: { id: string; ir: (v: Vista) => void; fallo: (e: unknown) => string }) {
   const [n, setN] = useState<Detalle | null>(null);
   const [error, setError] = useState('');
@@ -287,6 +314,7 @@ function VerNegocio({ id, ir, fallo }: { id: string; ir: (v: Vista) => void; fal
           <dl className="space-y-2"><Dato nombre="Nombre">{n.dueno || 'Sin registrar'}</Dato><Dato nombre="Usuario para entrar">{n.duenoUsuario}</Dato><Dato nombre="Teléfono">{n.telefono || 'Sin registrar'}</Dato></dl>
           <button type="button" onClick={() => setVentana('editar')} className={`${botonLinea} mt-4`}>Editar datos</button></section>
       </div>
+      <LimiteSandav negocio={n} onListo={cargar} fallo={fallo} />
       <section className="border border-zinc-200 rounded-2xl p-5 my-4"><h2 className="text-lg font-semibold mb-3">Usuarios y contraseñas</h2>
         {n.usuarios.map((u) => (
           <div key={u.id} className="flex flex-wrap items-center justify-between gap-3 py-3 border-t border-zinc-200">

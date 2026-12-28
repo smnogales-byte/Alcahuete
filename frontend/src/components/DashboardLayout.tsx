@@ -33,7 +33,7 @@ export default function DashboardLayout({
         <TopBar onMenuToggle={() => setSidebarOpen((prev) => !prev)} />
         <div ref={contenido} className={`flex-1 overflow-y-auto p-4 md:p-6 lg:px-8 lg:pt-2 lg:pb-8 ${simple ? 'estilo-simple' : ''}`}>
           {soloVer && role !== 'admin' && (
-            <p role="status" className="mb-4 px-4 py-3 rounded-xl bg-zinc-100 text-sm text-zinc-600">Solo lectura. Los cambios los hace el usuario encargado de esta área.</p>
+            <p role="status" className="mb-4 px-4 py-3 rounded-xl bg-zinc-100 text-sm text-zinc-600">Solo lectura. Los cambios los hace el usuario encargado de esta área.{role === 'bodega' && ' Tú decides qué productos se publican en Sandav.'}</p>
           )}
           {children}
         </div>

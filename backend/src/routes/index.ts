@@ -16,6 +16,7 @@ import {
   recibirComprobante,
   verComprobante,
 } from "../controllers/payments.controller";
+import { publicacionesController, recibirFotos, verFoto } from "../controllers/publicaciones.controller";
 import { settingsController } from "../controllers/settings.controller";
 import { solicitudesController } from "../controllers/solicitudes.controller";
 import { usersController } from "../controllers/users.controller";
@@ -101,6 +102,13 @@ router.post("/products", authMiddleware, requireRole("bodega"), productsControll
 router.post("/products/bulk", authMiddleware, requireRole("bodega"), productsController.createBulk);
 router.patch("/products", authMiddleware, requireRole("admin"), productsController.update);
 router.delete("/products/:id", authMiddleware, requireRole("admin"), productsController.remove);
+
+// ── Publicar en Sandav (solo admin) ─────────────────────────
+// Las fotos son para una página pública: se ven sin sesión, con un nombre imposible de adivinar.
+router.get("/publicaciones/fotos/:archivo", verFoto);
+router.get("/publicaciones", authMiddleware, requireRole("admin"), publicacionesController.list);
+router.put("/publicaciones/:productId", authMiddleware, requireRole("admin"), recibirFotos, volverAlNegocio, publicacionesController.enviar);
+router.delete("/publicaciones/:productId", authMiddleware, requireRole("admin"), publicacionesController.retirar);
 
 // ── Ventas ──────────────────────────────────────────────────
 router.get("/sales", authMiddleware, salesController.list);

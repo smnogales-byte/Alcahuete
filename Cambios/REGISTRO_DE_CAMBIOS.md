@@ -4,7 +4,24 @@
 > Cada cambio nuevo se agrega al inicio de la tabla con: fecha, quién lo pidió,
 > qué se hizo, archivos tocados y estado.
 
-## Último cambio: 13.3.0 — Cada rol trabaja en su área
+## Último cambio: 13.4.0 — Publicar productos en Sandav
+
+| Campo | Detalle |
+|-------|---------|
+| **Fecha** | 2026-12-28 |
+| **Solicitado por** | ALEJANDRO |
+| **Descripción** | El administrador de cada negocio elige, desde bodega, qué productos van a la página de Sandav. |
+
+- Cada producto tiene el botón "Publicar en Sandav", con fotos de frente, lateral y atrás. La del frente es obligatoria.
+- Antes de enviar se ven los datos que van y el nombre del negocio. No van costos, clientes ni ventas.
+- Cada negocio puede tener 3 productos a la vez. El super administrador cambia ese número en la página del negocio.
+- Retirar un producto libera su lugar. Sus fotos se guardan por si se vuelve a enviar.
+- Cada envío, cambio y retiro queda en la auditoría con el nombre de quien lo hizo.
+- Falta que el asistente de Sandav lea solo los productos elegidos. Ver `docs/12-publicar-en-sandav.md`.
+
+---
+
+## 13.3.0 — Cada rol trabaja en su área
 
 | Campo | Detalle |
 |-------|---------|
