@@ -17,8 +17,7 @@ export const publicacionesController = {
   enviar: responder((req) => {
     const recibidos = (req.files ?? {}) as Record<string, Express.Multer.File[]>;
     const archivos = Object.fromEntries(Object.entries(recibidos).map(([vista, [f]]) => [vista, f.buffer]));
-    const quitar = String(req.body?.quitar ?? "").split(",");
-    return publicacionService.enviar(req.params.productId, archivos, quitar, (req as any).user);
+    return publicacionService.enviar(req.params.productId, archivos, (req as any).user);
   }),
   retirar: responder((req) => publicacionService.retirar(req.params.productId, (req as any).user)),
 };

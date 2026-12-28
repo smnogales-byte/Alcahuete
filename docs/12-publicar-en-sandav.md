@@ -6,7 +6,7 @@ elección y las fotos: el asistente de Sandav la lee, escribe la ficha con IA y 
 ## Cómo se usa
 
 1. El administrador entra a **Bodega** (Ir a, Bodega) y pulsa **Publicar en Sandav** en un producto.
-2. Sube la foto del frente. Las de lateral y atrás son opcionales.
+2. Sube tres fotos reales: frente, lateral y atrás. Las tres son obligatorias.
 3. Revisa los datos y pulsa **Enviar a Sandav**.
 
 Para cambiar las fotos o retirarlo, pulsa **Enviado a Sandav** en el mismo producto.
@@ -38,6 +38,8 @@ FROM "Product" p
 JOIN "PublicacionSandav" s ON s."productId" = p.id AND s.activo
 ORDER BY p."createdAt", p.id;
 ```
+
+**Pendiente:** que la IA mejore las tres fotos reales. No debe inventar fotos ni cambiar el producto.
 
 **Pendiente en Sandav:** su flujo trae todos los productos de cada tienda vinculada. Debe usar esta consulta
 y estas fotos, y hay que vincular cada negocio en su panel.

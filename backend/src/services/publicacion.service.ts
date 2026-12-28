@@ -45,8 +45,8 @@ export const publicacionService = {
     };
   },
 
-  /** Envía el producto, o cambia sus fotos si ya estaba. Lo que no llega se conserva. */
-  async enviar(productId: string, archivos: Partial<Record<Vista, Buffer>>, quitar: string[], user: AuthPayload) {
+  /** Envía el producto con sus tres fotos reales, o cambia algunas si ya estaba. La que no llega se conserva. */
+  async enviar(productId: string, archivos: Partial<Record<Vista, Buffer>>, user: AuthPayload) {
     const { limiteSandav } = await negocioService.exigir(negocioActual().negocioId);
     const nuevas: Partial<Record<Vista, Foto>> = {};
     const escritas: Foto[] = [];
@@ -79,10 +79,10 @@ export const publicacionService = {
 
         const anteriores = (producto.publicacion?.fotos ?? []) as unknown as Foto[];
         const fotos = (Object.keys(VISTAS) as Vista[]).flatMap((vista) => {
-          const anterior = quitar.includes(vista) ? undefined : anteriores.find((f) => f.vista === VISTAS[vista]);
-          return nuevas[vista] ?? anterior ?? [];
+          return nuevas[vista] ?? anteriores.find((f) => f.vista === VISTAS[vista]) ?? [];
         });
-        if (!fotos.some((f) => f.vista === VISTAS.frente)) throw falla("Falta la foto del frente.");
+        const faltan = Object.values(VISTAS).filter((vista) => !fotos.some((f) => f.vista === vista));
+        if (faltan.length > 0) throw falla(`Faltan fotos: ${faltan.join(", ")}.`);
 
         if (!producto.publicacion?.activo) {
           const usados = await db.publicacionSandav.count({ where: { activo: true } });
@@ -98,7 +98,7 @@ export const publicacionService = {
             usuario: user.username,
             accion: producto.publicacion?.activo ? "Cambió las fotos en Sandav" : "Envió a Sandav",
             entidad: `Producto ${producto.nombre}`,
-            detalles: `${producto.nombre} (${producto.codigoBase}), con ${fotos.length} ${fotos.length === 1 ? "foto" : "fotos"}`,
+            detalles: `${producto.nombre} (${producto.codigoBase})`,
             tipo: "sandav",
           },
         });

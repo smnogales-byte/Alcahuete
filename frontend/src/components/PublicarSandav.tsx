@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { Camera, Loader2, Store, Trash2 } from 'lucide-react';
+import { Camera, Loader2, Store } from 'lucide-react';
 import { botonLinea, botonPrincipal } from '@/components/CrearClave';
 import type { Product } from '@/lib/types';
 import { columnasDe, datoDe } from '@/lib/variantes';
@@ -92,7 +92,6 @@ function Catalogo({ producto, negocio, publicacion, onCerrar, onCambio }: {
   const activo = !!publicacion?.activo;
   const guardada = (nombre: string) => publicacion?.fotos.find((f) => f.vista === nombre)?.direccion;
   const [nuevas, setNuevas] = useState<Partial<Record<Vista, { foto: Blob; vista: string }>>>({});
-  const [quitadas, setQuitadas] = useState<Vista[]>([]);
   const [ocupado, setOcupado] = useState('');
   const [error, setError] = useState('');
   const [listo, setListo] = useState('');
@@ -109,26 +108,21 @@ function Catalogo({ producto, negocio, publicacion, onCerrar, onCambio }: {
       const vista = URL.createObjectURL(foto);
       abiertas.current.push(vista);
       setNuevas((n) => ({ ...n, [id]: { foto, vista } }));
-      setQuitadas((q) => q.filter((v) => v !== id));
     } catch (e) { setError(mensaje(e)); }
   }, []);
 
-  const quitar = (id: Vista) => {
-    setNuevas(({ [id]: _, ...resto }) => resto);
-    setQuitadas((q) => [...q, id]);
-  };
-  const fotoDe = (id: Vista, nombre: string) => nuevas[id]?.vista ?? (quitadas.includes(id) ? undefined : guardada(nombre));
-  const cambio = Object.keys(nuevas).length > 0 || quitadas.some((id) => guardada(VISTAS.find((v) => v.id === id)!.nombre));
+  const fotoDe = (id: Vista, nombre: string) => nuevas[id]?.vista ?? guardada(nombre);
+  const cambio = Object.keys(nuevas).length > 0;
 
   const enviar = async (e: FormEvent) => {
     e.preventDefault();
-    if (!fotoDe('frente', 'Frente')) return setError('Falta la foto del frente.');
+    const faltan = VISTAS.filter((v) => !fotoDe(v.id, v.nombre)).map((v) => v.nombre);
+    if (faltan.length > 0) return setError(`Faltan fotos: ${faltan.join(', ')}.`);
     setOcupado('enviar');
     setError('');
     try {
       const datos = new FormData();
       Object.entries(nuevas).forEach(([id, n]) => datos.append(id, n!.foto, `${id}.jpg`));
-      datos.append('quitar', quitadas.join(','));
       onCambio(await pedir(`/${producto.id}`, { method: 'PUT', body: datos }));
       setListo(activo ? 'Fotos actualizadas' : 'Producto enviado');
     } catch (err) { setError(mensaje(err)); }
@@ -162,7 +156,7 @@ function Catalogo({ producto, negocio, publicacion, onCerrar, onCambio }: {
       ) : (
         <form onSubmit={enviar}>
           <h2>{producto.nombre}</h2>
-          <p className="text-sm text-zinc-500 mb-4">De {negocio}</p>
+          <p className="text-sm text-zinc-500 mb-4">De {negocio}. Sube tres fotos reales del producto.</p>
 
           <div className="grid grid-cols-3 gap-3">
             {VISTAS.map(({ id, nombre }) => {
@@ -175,10 +169,7 @@ function Catalogo({ producto, negocio, publicacion, onCerrar, onCambio }: {
                     {foto ? <img src={foto} alt={`${producto.nombre}, ${nombre}`} className="w-full h-full object-cover" />
                       : <span className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-zinc-600"><Camera className="w-6 h-6" />Subir foto</span>}
                   </label>
-                  <span className="flex items-center justify-between min-h-11 text-sm">
-                    <span>{nombre}{id !== 'frente' && !foto && <span className="block text-zinc-500">Opcional</span>}</span>
-                    {foto && id !== 'frente' && <button type="button" onClick={() => quitar(id)} aria-label={`Quitar foto: ${nombre}`} className="p-3 -mr-2 text-zinc-500"><Trash2 className="w-4 h-4" /></button>}
-                  </span>
+                  <span className="block mt-2 text-sm">{nombre}</span>
                 </div>
               );
             })}
