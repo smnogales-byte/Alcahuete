@@ -13,6 +13,7 @@
 | **Descripción** | El administrador de cada negocio elige, desde bodega, qué productos van a la página de Sandav. |
 
 - Cada producto tiene el botón "Publicar en Sandav", con tres fotos reales obligatorias: frente, lateral y atrás.
+- "Mejorar con IA" permite comparar cada foto con la original y elegir. Por ahora muestra un ejemplo: falta conectar la IA.
 - Antes de enviar se ven los datos que van y el nombre del negocio. No van costos, clientes ni ventas.
 - Cada negocio puede tener 3 productos a la vez. El super administrador cambia ese número en la página del negocio.
 - Retirar un producto libera su lugar. Sus fotos se guardan por si se vuelve a enviar.

@@ -1,7 +1,8 @@
-import { NextFunction, Request, Response } from "express";
+import { Request, RequestHandler, Response } from "express";
 import multer from "multer";
 import path from "path";
-import { CARPETA_FOTOS, publicacionService, Vista, VISTAS } from "../services/publicacion.service";
+import { mejoraFotosService } from "../services/mejoraFotos.service";
+import { CARPETA_FOTOS, extensionDe, publicacionService, Vista, VISTAS } from "../services/publicacion.service";
 
 const responder = (tarea: (req: Request) => Promise<unknown>) => async (req: Request, res: Response) => {
   try {
@@ -16,23 +17,41 @@ export const publicacionesController = {
   list: responder(() => publicacionService.list()),
   enviar: responder((req) => {
     const recibidos = (req.files ?? {}) as Record<string, Express.Multer.File[]>;
-    const archivos = Object.fromEntries(Object.entries(recibidos).map(([vista, [f]]) => [vista, f.buffer]));
-    return publicacionService.enviar(req.params.productId, archivos, (req as any).user);
+    const grupo = (final: string) =>
+      Object.fromEntries((Object.keys(VISTAS) as Vista[]).flatMap((v) => (recibidos[v + final] ? [[v, recibidos[v + final][0].buffer]] : [])));
+    return publicacionService.enviar(req.params.productId, grupo(""), grupo("_mejorada"), (req as any).user);
   }),
   retirar: responder((req) => publicacionService.retirar(req.params.productId, (req as any).user)),
 };
 
-const subida = multer({ storage: multer.memoryStorage(), limits: { fileSize: 8 * 1024 * 1024 } })
-  .fields((Object.keys(VISTAS) as Vista[]).map((name) => ({ name, maxCount: 1 })));
+const TIPOS: Record<string, string> = { ".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp" };
 
-export function recibirFotos(req: Request, res: Response, next: NextFunction) {
-  subida(req, res, (e: any) => {
-    if (!e) return next();
-    res.status(400).json({ error: e.code === "LIMIT_FILE_SIZE" ? "Cada foto puede pesar hasta 8 MB" : "No se pudieron recibir las fotos" });
-  });
+/** Devuelve la foto mejorada sin guardarla: el administrador la compara y decide si la usa. */
+export async function mejorarFoto(req: Request, res: Response) {
+  try {
+    const foto = req.file?.buffer;
+    const tipo = foto && TIPOS[extensionDe(foto) ?? ""];
+    if (!foto || !tipo) return res.status(400).json({ error: "Esa foto no se puede usar. Sube una en JPG, PNG o WebP." });
+    const mejorada = await mejoraFotosService.mejorar(foto, tipo, (req as any).user.username);
+    const tipoNuevo = TIPOS[extensionDe(mejorada) ?? ""];
+    if (!tipoNuevo) return res.status(502).json({ error: "No se pudo mejorar la foto. Puedes enviar la original o intentarlo otra vez." });
+    res.set({ "Content-Type": tipoNuevo, "Cache-Control": "no-store" }).send(mejorada);
+  } catch (e: any) {
+    if (!e.status) console.error("Error al mejorar una foto:", e);
+    res.status(e.status || 500).json({ error: e.status ? e.message : "No se pudo completar. Vuelve a intentarlo." });
+  }
 }
 
-const TIPOS: Record<string, string> = { ".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp" };
+const subida = multer({ storage: multer.memoryStorage(), limits: { fileSize: 12 * 1024 * 1024 } });
+
+const recibir = (leer: RequestHandler): RequestHandler => (req, res, next) =>
+  leer(req, res, (e: any) => {
+    if (!e) return next();
+    res.status(400).json({ error: e.code === "LIMIT_FILE_SIZE" ? "Cada foto puede pesar hasta 12 MB" : "No se pudieron recibir las fotos" });
+  });
+
+export const recibirFotos = recibir(subida.fields(Object.keys(VISTAS).flatMap((v) => [v, `${v}_mejorada`]).map((name) => ({ name, maxCount: 1 }))));
+export const recibirUnaFoto = recibir(subida.single("foto"));
 
 export function verFoto(req: Request, res: Response) {
   const archivo = path.basename(req.params.archivo);

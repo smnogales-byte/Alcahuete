@@ -7,7 +7,8 @@ elección y las fotos: el asistente de Sandav la lee, escribe la ficha con IA y 
 
 1. El administrador entra a **Bodega** (Ir a, Bodega) y pulsa **Publicar en Sandav** en un producto.
 2. Sube tres fotos reales: frente, lateral y atrás. Las tres son obligatorias.
-3. Revisa los datos y pulsa **Enviar a Sandav**.
+3. Si quiere, pulsa **Mejorar con IA**, compara cada foto con la original y elige cuál usar.
+4. Revisa los datos y pulsa **Enviar a Sandav**.
 
 Para cambiar las fotos o retirarlo, pulsa **Enviado a Sandav** en el mismo producto.
 
@@ -39,7 +40,20 @@ JOIN "PublicacionSandav" s ON s."productId" = p.id AND s.activo
 ORDER BY p."createdAt", p.id;
 ```
 
-**Pendiente:** que la IA mejore las tres fotos reales. No debe inventar fotos ni cambiar el producto.
+## Mejora de fotos con IA
+
+Está lista la estructura, sin conectar y sin probar con el servicio real. Se conecta con `GEMINI_API_KEY` en
+`backend/.env`, de una cuenta de Google con pago activado, y reiniciando el programa.
+
+| | Sin clave | Con clave |
+|---|---|---|
+| Botón **Mejorar con IA** | Ejemplo hecho en el navegador, con el letrero EJEMPLO | Envía cada foto a Gemini |
+| Qué se publica | Siempre las originales | La que elija el administrador |
+| Costo | Ninguno | Por foto, también al repetir |
+
+- `mejoraFotos.service.ts` tiene la instrucción y la llamada. Cambiar de servicio es cambiar `pedirMejora`.
+- `MEJORAS_POR_DIA` (30) es el tope diario de fotos por negocio. Cada intento queda en la auditoría.
+- Si se publica la mejorada, la real se guarda en `original`, dentro de `fotos`. El asistente usa `direccion`.
 
 **Pendiente en Sandav:** su flujo trae todos los productos de cada tienda vinculada. Debe usar esta consulta
 y estas fotos, y hay que vincular cada negocio en su panel.

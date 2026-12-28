@@ -16,7 +16,7 @@ import {
   recibirComprobante,
   verComprobante,
 } from "../controllers/payments.controller";
-import { publicacionesController, recibirFotos, verFoto } from "../controllers/publicaciones.controller";
+import { mejorarFoto, publicacionesController, recibirFotos, recibirUnaFoto, verFoto } from "../controllers/publicaciones.controller";
 import { settingsController } from "../controllers/settings.controller";
 import { solicitudesController } from "../controllers/solicitudes.controller";
 import { usersController } from "../controllers/users.controller";
@@ -107,6 +107,7 @@ router.delete("/products/:id", authMiddleware, requireRole("admin"), productsCon
 // Las fotos son para una página pública: se ven sin sesión, con un nombre imposible de adivinar.
 router.get("/publicaciones/fotos/:archivo", verFoto);
 router.get("/publicaciones", authMiddleware, requireRole("admin"), publicacionesController.list);
+router.post("/publicaciones/mejorar", authMiddleware, requireRole("admin"), recibirUnaFoto, volverAlNegocio, mejorarFoto);
 router.put("/publicaciones/:productId", authMiddleware, requireRole("admin"), recibirFotos, volverAlNegocio, publicacionesController.enviar);
 router.delete("/publicaciones/:productId", authMiddleware, requireRole("admin"), publicacionesController.retirar);
 

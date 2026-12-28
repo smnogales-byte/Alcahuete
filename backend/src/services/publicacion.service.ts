@@ -4,27 +4,30 @@ import path from "path";
 import { prisma } from "../config/database";
 import { AuthPayload } from "../middleware/auth";
 import { negocioActual } from "../config/contexto";
+import { mejoraFotosService } from "./mejoraFotos.service";
 import { negocioService } from "./negocio.service";
 
 /** Las tres fotos del catálogo, en el orden en que se muestran. Sandav usa estos mismos nombres. */
 export const VISTAS = { frente: "Frente", lateral: "Lateral", atras: "Atrás" } as const;
 export type Vista = keyof typeof VISTAS;
-interface Foto { vista: string; direccion: string }
+/** `direccion` es la que se publica. Si es la mejorada con IA, `original` guarda la foto real. */
+interface Foto { vista: string; direccion: string; original?: string }
 
 export const CARPETA_FOTOS = path.resolve(__dirname, "../../uploads/publicaciones");
 const RUTA_FOTOS = "/api/publicaciones/fotos/";
 const falla = (mensaje: string, status = 400) => Object.assign(new Error(mensaje), { status });
 
 /** El tipo sale de los primeros bytes: el nombre del archivo puede mentir. */
-function extensionDe(datos: Buffer): string | null {
+export function extensionDe(datos: Buffer): string | null {
   if (datos.subarray(0, 3).toString("hex") === "ffd8ff") return ".jpg";
   if (datos.subarray(0, 8).toString("hex") === "89504e470d0a1a0a") return ".png";
   const webp = datos.subarray(0, 4).toString("latin1") === "RIFF" && datos.subarray(8, 12).toString("latin1") === "WEBP";
   return webp ? ".webp" : null;
 }
 
-const borrarFotos = (fotos: Foto[]) =>
-  Promise.all(fotos.map((f) => fs.rm(path.join(CARPETA_FOTOS, path.basename(f.direccion)), { force: true }).catch(() => {})));
+const archivosDe = (fotos: Foto[]) => fotos.flatMap((f) => (f.original ? [f.direccion, f.original] : [f.direccion]));
+const borrarFotos = (direcciones: string[]) =>
+  Promise.all(direcciones.map((d) => fs.rm(path.join(CARPETA_FOTOS, path.basename(d)), { force: true }).catch(() => {})));
 
 const anotar = (user: AuthPayload, accion: string, producto: string) =>
   prisma.auditLog.create({
@@ -42,27 +45,36 @@ export const publicacionService = {
       limite: negocio.limiteSandav,
       usados: publicaciones.filter((p) => p.activo).length,
       publicaciones,
+      ia: await mejoraFotosService.estado(),
     };
   },
 
   /** Envía el producto con sus tres fotos reales, o cambia algunas si ya estaba. La que no llega se conserva. */
-  async enviar(productId: string, archivos: Partial<Record<Vista, Buffer>>, user: AuthPayload) {
+  async enviar(productId: string, archivos: Partial<Record<Vista, Buffer>>, mejoradas: Partial<Record<Vista, Buffer>>, user: AuthPayload) {
     const { limiteSandav } = await negocioService.exigir(negocioActual().negocioId);
     const nuevas: Partial<Record<Vista, Foto>> = {};
-    const escritas: Foto[] = [];
-    let sobran: Foto[] = [];
+    const escritas: string[] = [];
+    let sobran: string[] = [];
+    const guardar = async (datos: Buffer) => {
+      const extension = extensionDe(datos);
+      if (!extension) throw falla("Esa foto no se puede usar. Sube una en JPG, PNG o WebP.");
+      const archivo = `${randomUUID()}${extension}`;
+      escritas.push(RUTA_FOTOS + archivo);
+      await fs.writeFile(path.join(CARPETA_FOTOS, archivo), datos);
+      return RUTA_FOTOS + archivo;
+    };
     try {
       await fs.mkdir(CARPETA_FOTOS, { recursive: true });
       for (const vista of Object.keys(VISTAS) as Vista[]) {
-        const datos = archivos[vista];
-        if (!datos) continue;
-        const extension = extensionDe(datos);
-        if (!extension) throw falla("Esa foto no se puede usar. Sube una en JPG, PNG o WebP.");
-        const archivo = `${randomUUID()}${extension}`;
-        const foto = { vista: VISTAS[vista], direccion: RUTA_FOTOS + archivo };
-        escritas.push(foto);
-        await fs.writeFile(path.join(CARPETA_FOTOS, archivo), datos);
-        nuevas[vista] = foto;
+        const real = archivos[vista];
+        const mejorada = mejoradas[vista];
+        if (mejorada && !real) throw falla("Falta la foto original.");
+        if (mejorada && !mejoraFotosService.conectada()) throw falla("La IA todavía no está conectada.", 409);
+        if (!real) continue;
+        const original = await guardar(real);
+        nuevas[vista] = mejorada
+          ? { vista: VISTAS[vista], direccion: await guardar(mejorada), original }
+          : { vista: VISTAS[vista], direccion: original };
       }
 
       await prisma.$transaction(async (db) => {
@@ -92,7 +104,8 @@ export const publicacionService = {
         }
         const datos = { activo: true, fotos: fotos as any, enviadoPor: user.username };
         await db.publicacionSandav.upsert({ where: { productId }, create: { productId, ...datos }, update: datos });
-        sobran = anteriores.filter((f) => !fotos.some((n) => n.direccion === f.direccion));
+        const enUso = archivosDe(fotos);
+        sobran = archivosDe(anteriores).filter((d) => !enUso.includes(d));
         await db.auditLog.create({
           data: {
             usuario: user.username,

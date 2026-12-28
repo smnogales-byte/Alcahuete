@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { Camera, Loader2, Store } from 'lucide-react';
+import { Camera, Loader2, Sparkles, Store } from 'lucide-react';
 import { botonLinea, botonPrincipal } from '@/components/CrearClave';
 import type { Product } from '@/lib/types';
 import { columnasDe, datoDe } from '@/lib/variantes';
@@ -13,8 +13,12 @@ const VISTAS = [
 ] as const;
 type Vista = (typeof VISTAS)[number]['id'];
 
-interface Publicacion { productId: string; activo: boolean; fotos: { vista: string; direccion: string }[] }
-interface Estado { negocio: string; limite: number; usados: number; publicaciones: Publicacion[] }
+interface Publicacion { productId: string; activo: boolean; fotos: { vista: string; direccion: string; original?: string }[] }
+interface Estado { negocio: string; limite: number; usados: number; publicaciones: Publicacion[]; ia: Ia }
+/** Sin conexión con la IA, la pantalla funciona con un ejemplo hecho aquí mismo. */
+interface Ia { conectada: boolean; restantes: number }
+interface Foto { foto: Blob; vista: string }
+type Nueva = Foto & { mejorada?: Foto; usarMejorada?: boolean };
 
 async function pedir(ruta = '', opciones: RequestInit = {}): Promise<Estado> {
   const res = await fetch(`/api/publicaciones${ruta}`, {
@@ -43,6 +47,44 @@ async function prepararFoto(archivo: File): Promise<Blob> {
   imagen.close();
   return new Promise((listo, fallo) =>
     lienzo.toBlob((foto) => (foto ? listo(foto) : fallo(new Error('No se pudo preparar la foto.'))), 'image/jpeg', 0.88));
+}
+
+/** Ejemplo sin IA: aclara la foto y le pone un letrero. No sale del equipo y nunca se publica. */
+async function mejoraDeEjemplo(foto: Blob): Promise<Blob> {
+  const imagen = await createImageBitmap(foto);
+  const lienzo = document.createElement('canvas');
+  lienzo.width = imagen.width;
+  lienzo.height = imagen.height;
+  const dibujo = lienzo.getContext('2d')!;
+  dibujo.drawImage(imagen, 0, 0);
+  imagen.close();
+  const puntos = dibujo.getImageData(0, 0, lienzo.width, lienzo.height);
+  for (let i = 0; i < puntos.data.length; i += 4) {
+    const gris = (puntos.data[i] + puntos.data[i + 1] + puntos.data[i + 2]) / 3;
+    for (let c = 0; c < 3; c++) puntos.data[i + c] = (gris + (puntos.data[i + c] - gris) * 1.35 - 128) * 1.12 + 150;
+  }
+  dibujo.putImageData(puntos, 0, 0);
+  const alto = Math.round(lienzo.height * 0.09);
+  dibujo.fillStyle = '#18181b';
+  dibujo.fillRect(0, lienzo.height - alto, lienzo.width, alto);
+  dibujo.fillStyle = '#fff';
+  dibujo.font = `600 ${Math.round(alto * 0.5)}px sans-serif`;
+  dibujo.textAlign = 'center';
+  dibujo.textBaseline = 'middle';
+  dibujo.fillText('EJEMPLO', lienzo.width / 2, lienzo.height - alto / 2);
+  await new Promise((r) => setTimeout(r, 700));
+  return new Promise((listo, fallo) =>
+    lienzo.toBlob((b) => (b ? listo(b) : fallo(new Error('No se pudo preparar el ejemplo.'))), 'image/jpeg', 0.88));
+}
+
+async function mejorarConIa(foto: Blob): Promise<Blob> {
+  const datos = new FormData();
+  datos.append('foto', foto, 'foto.jpg');
+  const res = await fetch('/api/publicaciones/mejorar', {
+    method: 'POST', body: datos, headers: { Authorization: `Bearer ${localStorage.getItem('sandav_token')}` },
+  });
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'No se pudo mejorar la foto.');
+  return res.blob();
 }
 
 /** Productos que este negocio tiene en Sandav. Solo lo consulta el administrador. */
@@ -80,18 +122,20 @@ export function BotonSandav({ producto, estado, onCambio }: { producto: Product;
         {/* estilo-simple.css oculta los elementos con "opacity-5…" que tienen un icono como hijo directo. */}
         <span className="inline-flex items-center gap-2"><Store className="w-4 h-4" />{activo ? 'Enviado a Sandav' : 'Publicar en Sandav'}</span>
       </button>
-      {abierto && <Catalogo producto={producto} negocio={estado.negocio} publicacion={publicacion} onCerrar={() => setAbierto(false)} onCambio={onCambio} />}
+      {abierto && <Catalogo producto={producto} negocio={estado.negocio} ia={estado.ia} publicacion={publicacion} onCerrar={() => setAbierto(false)} onCambio={onCambio} />}
     </>
   );
 }
 
-function Catalogo({ producto, negocio, publicacion, onCerrar, onCambio }: {
-  producto: Product; negocio: string; publicacion?: Publicacion; onCerrar: () => void; onCambio: (e: Estado) => void;
+function Catalogo({ producto, negocio, ia, publicacion, onCerrar, onCambio }: {
+  producto: Product; negocio: string; ia: Ia; publicacion?: Publicacion; onCerrar: () => void; onCambio: (e: Estado) => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const activo = !!publicacion?.activo;
-  const guardada = (nombre: string) => publicacion?.fotos.find((f) => f.vista === nombre)?.direccion;
-  const [nuevas, setNuevas] = useState<Partial<Record<Vista, { foto: Blob; vista: string }>>>({});
+  const guardada = (nombre: string) => publicacion?.fotos.find((f) => f.vista === nombre);
+  const [nuevas, setNuevas] = useState<Partial<Record<Vista, Nueva>>>({});
+  const [avance, setAvance] = useState('');
+  const [comparando, setComparando] = useState(false);
   const [ocupado, setOcupado] = useState('');
   const [error, setError] = useState('');
   const [listo, setListo] = useState('');
@@ -100,19 +144,53 @@ function Catalogo({ producto, negocio, publicacion, onCerrar, onCambio }: {
   const abiertas = useRef<string[]>([]);
   useEffect(() => () => abiertas.current.forEach((u) => URL.revokeObjectURL(u)), []);
 
+  const abrir = (foto: Blob): Foto => {
+    const vista = URL.createObjectURL(foto);
+    abiertas.current.push(vista);
+    return { foto, vista };
+  };
+
   const elegir = useCallback(async (id: Vista, archivo?: File) => {
     if (!archivo) return;
     setError('');
     try {
-      const foto = await prepararFoto(archivo);
-      const vista = URL.createObjectURL(foto);
-      abiertas.current.push(vista);
-      setNuevas((n) => ({ ...n, [id]: { foto, vista } }));
+      const nueva = abrir(await prepararFoto(archivo));
+      setNuevas((n) => ({ ...n, [id]: nueva }));
     } catch (e) { setError(mensaje(e)); }
   }, []);
 
-  const fotoDe = (id: Vista, nombre: string) => nuevas[id]?.vista ?? guardada(nombre);
+  const fotoDe = (id: Vista, nombre: string) => {
+    const nueva = nuevas[id];
+    return (ia.conectada && nueva?.usarMejorada && nueva.mejorada ? nueva.mejorada.vista : nueva?.vista) ?? guardada(nombre)?.direccion;
+  };
+  // Las ya mejoradas no se vuelven a cobrar si solo se cambió otra foto.
+  const sinMejorar = VISTAS.filter((v) => !nuevas[v.id]?.mejorada);
+  const porMejorar = sinMejorar.length > 0 ? sinMejorar : VISTAS;
+  const completas = VISTAS.every((v) => fotoDe(v.id, v.nombre));
   const cambio = Object.keys(nuevas).length > 0;
+
+  /** Siempre parte de la foto real, aunque ya se haya publicado una mejorada. */
+  const mejorar = async () => {
+    setOcupado('mejorar');
+    setError('');
+    try {
+      for (const [i, { id, nombre }] of porMejorar.entries()) {
+        setAvance(`${i + 1} de ${porMejorar.length}`);
+        let real: Foto | undefined = nuevas[id];
+        if (!real) {
+          const previa = guardada(nombre)!;
+          const res = await fetch(previa.original ?? previa.direccion);
+          if (!res.ok) throw new Error(`No se pudo abrir la foto: ${nombre}.`);
+          real = abrir(await res.blob());
+        }
+        const { foto, vista } = real;
+        const mejorada = abrir(await (ia.conectada ? mejorarConIa(foto) : mejoraDeEjemplo(foto)));
+        setNuevas((n) => ({ ...n, [id]: { foto, vista, mejorada, usarMejorada: true } }));
+        setComparando(true);
+      }
+    } catch (err) { setError(mensaje(err)); }
+    setOcupado('');
+  };
 
   const enviar = async (e: FormEvent) => {
     e.preventDefault();
@@ -122,7 +200,10 @@ function Catalogo({ producto, negocio, publicacion, onCerrar, onCambio }: {
     setError('');
     try {
       const datos = new FormData();
-      Object.entries(nuevas).forEach(([id, n]) => datos.append(id, n!.foto, `${id}.jpg`));
+      Object.entries(nuevas).forEach(([id, n]) => {
+        datos.append(id, n.foto, `${id}.jpg`);
+        if (ia.conectada && n.usarMejorada && n.mejorada) datos.append(`${id}_mejorada`, n.mejorada.foto, `${id}_mejorada.jpg`);
+      });
       onCambio(await pedir(`/${producto.id}`, { method: 'PUT', body: datos }));
       setListo(activo ? 'Fotos actualizadas' : 'Producto enviado');
     } catch (err) { setError(mensaje(err)); }
@@ -150,7 +231,7 @@ function Catalogo({ producto, negocio, publicacion, onCerrar, onCambio }: {
       {listo ? (
         <div role="status">
           <h2>{listo}</h2>
-          <p className="text-zinc-600 mt-2 mb-5">El asistente de Sandav recibe las fotos y los datos de {producto.nombre}, prepara su ficha y la muestra en la página cuando Sandav la aprueba.</p>
+          <p className="text-zinc-600 mt-2 mb-5">El asistente de Sandav recibe las fotos y los datos de {producto.nombre}, prepara su ficha y la muestra en la página cuando Sandav la aprueba.{comparando && !ia.conectada && ' Se enviaron las fotos originales, porque la mejora fue solo un ejemplo.'}</p>
           <div className="text-right"><button type="button" onClick={onCerrar} className={botonPrincipal}>Listo</button></div>
         </div>
       ) : (
@@ -158,7 +239,9 @@ function Catalogo({ producto, negocio, publicacion, onCerrar, onCambio }: {
           <h2>{producto.nombre}</h2>
           <p className="text-sm text-zinc-500 mb-4">De {negocio}. Sube tres fotos reales del producto.</p>
 
-          <div className="grid grid-cols-3 gap-3">
+          {comparando ? (
+            <Comparar nuevas={nuevas} ia={ia} bloqueado={!!ocupado} onElegir={(id, usarMejorada) => setNuevas((n) => ({ ...n, [id]: { ...n[id]!, usarMejorada } }))} />
+          ) : <div className="grid grid-cols-3 gap-3">
             {VISTAS.map(({ id, nombre }) => {
               const foto = fotoDe(id, nombre);
               return (
@@ -173,9 +256,24 @@ function Catalogo({ producto, negocio, publicacion, onCerrar, onCambio }: {
                 </div>
               );
             })}
-          </div>
+          </div>}
 
-          <h3 className="mt-3 mb-1">Datos que se envían</h3>
+          <div className="flex flex-wrap items-center gap-3 mt-4">
+            <button type="button" onClick={mejorar} disabled={!!ocupado || !completas || (ia.conectada && ia.restantes < porMejorar.length)} className={botonLinea}>
+              <span className="inline-flex items-center gap-2">
+                {ocupado === 'mejorar' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+                {ocupado === 'mejorar' ? `Mejorando foto ${avance}` : sinMejorar.length === 0 ? 'Mejorar otra vez' : 'Mejorar con IA'}
+              </span>
+            </button>
+            {sinMejorar.length < VISTAS.length && <button type="button" onClick={() => setComparando(!comparando)} disabled={!!ocupado} className={botonLinea}>{comparando ? 'Cambiar fotos' : 'Comparar fotos'}</button>}
+          </div>
+          <p className="text-sm text-zinc-500 mt-2">
+            {!ia.conectada ? 'La IA todavía no está conectada. El botón muestra un ejemplo de cómo funcionará.'
+              : ia.restantes < porMejorar.length ? 'Ya se usaron las mejoras de hoy. Mañana puedes mejorar más fotos.'
+              : 'Es opcional. Las fotos se envían a Google para mejorar la luz y el fondo.'}
+          </p>
+
+          <h3 className="mt-5 mb-1">Datos que se envían</h3>
           <dl>
             {ficha.map(([nombre, valor]) => (
               <div key={nombre} className="flex justify-between gap-6 py-2 border-t border-zinc-200 text-sm">
@@ -196,5 +294,37 @@ function Catalogo({ producto, negocio, publicacion, onCerrar, onCambio }: {
         </form>
       )}
     </dialog>
+  );
+}
+
+/** Cada foto real junto a la mejorada. La IA puede cambiar un detalle, así que decide una persona. */
+function Comparar({ nuevas, ia, bloqueado, onElegir }: {
+  nuevas: Partial<Record<Vista, Nueva>>; ia: Ia; bloqueado: boolean; onElegir: (id: Vista, usarMejorada: boolean) => void;
+}) {
+  return (
+    <div>
+      <p className="text-sm text-zinc-600 mb-3">{ia.conectada
+        ? 'Compara y elige una de cada par. Si la IA cambió algo del producto, usa la original.'
+        : 'Ejemplo: aquí compararás y elegirás una de cada par. Por ahora se envían siempre las originales.'}</p>
+      {VISTAS.map(({ id, nombre }) => {
+        const n = nuevas[id];
+        if (!n?.mejorada) return null;
+        return (
+          <fieldset key={id} disabled={bloqueado} className="mb-4">
+            <legend className="text-sm font-medium mb-2">{nombre}</legend>
+            <div className="grid grid-cols-2 gap-3">
+              {([[false, 'Original', n.vista], [true, 'Mejorada', n.mejorada.vista]] as const).map(([mejorada, rotulo, vista]) => (
+                <label key={rotulo} className="block cursor-pointer rounded-2xl border border-zinc-200 overflow-hidden has-[:checked]:outline-2 has-[:checked]:outline-zinc-900 has-[:focus-visible]:outline-4">
+                  <img src={vista} alt={`${nombre}, ${rotulo.toLowerCase()}`} className="w-full aspect-square object-contain bg-white" />
+                  <span className="flex items-center gap-2 px-3 min-h-11 text-sm text-zinc-900">
+                    <input type="radio" name={`foto-${id}`} checked={!!n.usarMejorada === mejorada} onChange={() => onElegir(id, mejorada)} className="w-4 h-4 accent-zinc-900" />{rotulo}
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        );
+      })}
+    </div>
   );
 }
