@@ -26,8 +26,9 @@ model PublicacionSandav {
   id            String   @id @default(cuid())
   productId     String   @unique
   product       Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
-  activo        Boolean  @default(true)
-  fotos         Json     // [{ "vista": "Frente" | "Lateral" | "Atrás", "direccion": "/api/publicaciones/fotos/…" }]
+  elegido       Boolean  @default(true) // Ocupa uno de los lugares del negocio: puede publicarse y usar la IA
+  activo        Boolean  @default(false) // Enviado a Sandav. Si es true, elegido también
+  fotos         Json     @default("[]") // [{ "vista": "Frente" | "Lateral" | "Atrás", "direccion": "/api/publicaciones/fotos/…" }]
   enviadoPor    String
   createdAt     DateTime @default(now())
   actualizadoEn DateTime @updatedAt

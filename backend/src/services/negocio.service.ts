@@ -72,18 +72,18 @@ export const negocioService = {
       select: { id: true, username: true, nombre: true, rol: true, activo: true },
       orderBy: { createdAt: "asc" },
     });
-    const enSandav = await clienteDe(baseDatos).publicacionSandav.count({ where: { activo: true } }).catch(() => 0);
+    const enSandav = await clienteDe(baseDatos).publicacionSandav.count({ where: { elegido: true } }).catch(() => 0);
     return { ...negocio, usuarios, enSandav };
   },
 
-  /** Si baja del número que ya tiene enviados, no se retira ninguno: solo no puede mandar más. */
+  /** Si baja del número que ya tiene enviados, no se quita ninguno: solo no puede elegir más. */
   async cambiarLimiteSandav(id: string, limite: unknown, quien: string) {
     const negocio = await this.exigir(id);
     if (!Number.isInteger(limite) || (limite as number) < 0 || (limite as number) > LIMITE_MAXIMO) {
       throw falla(`Escribe un número entero de 0 a ${LIMITE_MAXIMO}.`);
     }
     await panelDb().$executeRaw`UPDATE negocios SET limite_sandav = ${limite as number}::int WHERE id = ${id}`;
-    await this.anotar(quien, `Cambió de ${negocio.limiteSandav} a ${limite} los productos que ${negocio.nombre} puede tener en Sandav`, id);
+    await this.anotar(quien, `Cambió de ${negocio.limiteSandav} a ${limite} los productos que ${negocio.nombre} puede publicar y mejorar con IA`, id);
   },
 
   async crear(datos: Record<string, unknown>, quien: string) {

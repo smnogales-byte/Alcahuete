@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { randomUUID } from "crypto";
 import fs from "fs/promises";
 import path from "path";
@@ -34,19 +35,50 @@ const anotar = (user: AuthPayload, accion: string, producto: string) =>
     data: { usuario: user.username, accion, entidad: `Producto ${producto}`, detalles: `${accion}: ${producto}`, tipo: "sandav" },
   });
 
+/** El producto ocupa un lugar del negocio. Uno a la vez: dos pedidos juntos no pueden pasar del límite. */
+async function ocuparLugar(db: Prisma.TransactionClient, productId: string, limite: number) {
+  await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('publicaciones_sandav'))`;
+  const producto = await db.product.findUnique({
+    where: { id: productId },
+    include: { publicacion: true, variants: { select: { precioVenta: true } } },
+  });
+  if (!producto) throw falla("Producto no encontrado", 404);
+  if (!producto.publicacion?.elegido && (await db.publicacionSandav.count({ where: { elegido: true } })) >= limite) {
+    throw falla(`Ya elegiste tus ${limite} productos. Quita uno o pide más al administrador del sistema.`, 409);
+  }
+  return producto;
+}
+
 export const publicacionService = {
   async list() {
     const negocio = await negocioService.exigir(negocioActual().negocioId);
     const publicaciones = await prisma.publicacionSandav.findMany({
-      select: { productId: true, activo: true, fotos: true, actualizadoEn: true },
+      select: { productId: true, elegido: true, activo: true, fotos: true, actualizadoEn: true },
     });
     return {
       negocio: negocio.nombre,
       limite: negocio.limiteSandav,
-      usados: publicaciones.filter((p) => p.activo).length,
+      usados: publicaciones.filter((p) => p.elegido).length,
       publicaciones,
       ia: await mejoraFotosService.estado(),
     };
+  },
+
+  /** Elegir un producto permite usar la IA con sus fotos antes de publicarlo. */
+  async elegir(productId: string, user: AuthPayload) {
+    const { limiteSandav } = await negocioService.exigir(negocioActual().negocioId);
+    await prisma.$transaction(async (db) => {
+      const producto = await ocuparLugar(db, productId, limiteSandav);
+      if (producto.publicacion?.elegido) return;
+      const datos = { elegido: true, enviadoPor: user.username };
+      await db.publicacionSandav.upsert({ where: { productId }, create: { productId, ...datos }, update: datos });
+    });
+    return this.list();
+  },
+
+  async exigirElegido(productId: string) {
+    const publicacion = await prisma.publicacionSandav.findUnique({ where: { productId } });
+    if (!publicacion?.elegido) throw falla("Primero elige este producto entre los tuyos.", 409);
   },
 
   /** Envía el producto con sus tres fotos reales, o cambia algunas si ya estaba. La que no llega se conserva. */
@@ -78,13 +110,7 @@ export const publicacionService = {
       }
 
       await prisma.$transaction(async (db) => {
-        // Uno a la vez por negocio: dos envíos juntos no pueden pasar del límite.
-        await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('publicaciones_sandav'))`;
-        const producto = await db.product.findUnique({
-          where: { id: productId },
-          include: { publicacion: true, variants: { select: { precioVenta: true } } },
-        });
-        if (!producto) throw falla("Producto no encontrado", 404);
+        const producto = await ocuparLugar(db, productId, limiteSandav);
         if (!producto.variants.some((v) => v.precioVenta > 0)) {
           throw falla("Este producto todavía no tiene precio. Ponlo en Productos y vuelve a intentarlo.");
         }
@@ -96,13 +122,7 @@ export const publicacionService = {
         const faltan = Object.values(VISTAS).filter((vista) => !fotos.some((f) => f.vista === vista));
         if (faltan.length > 0) throw falla(`Faltan fotos: ${faltan.join(", ")}.`);
 
-        if (!producto.publicacion?.activo) {
-          const usados = await db.publicacionSandav.count({ where: { activo: true } });
-          if (usados >= limiteSandav) {
-            throw falla(`Ya usas tus ${limiteSandav} productos en Sandav. Retira uno o pide más al administrador del sistema.`, 409);
-          }
-        }
-        const datos = { activo: true, fotos: fotos as any, enviadoPor: user.username };
+        const datos = { elegido: true, activo: true, fotos: fotos as any, enviadoPor: user.username };
         await db.publicacionSandav.upsert({ where: { productId }, create: { productId, ...datos }, update: datos });
         const enUso = archivosDe(fotos);
         sobran = archivosDe(anteriores).filter((d) => !enUso.includes(d));
@@ -124,12 +144,12 @@ export const publicacionService = {
     return this.list();
   },
 
-  /** Las fotos se conservan por si se vuelve a enviar. */
+  /** Libera su lugar. Las fotos se conservan por si se vuelve a enviar. */
   async retirar(productId: string, user: AuthPayload) {
     const publicacion = await prisma.publicacionSandav.findUnique({ where: { productId }, include: { product: true } });
-    if (!publicacion) throw falla("Ese producto no está en Sandav", 404);
+    if (!publicacion) throw falla("Ese producto no está entre los elegidos", 404);
+    await prisma.publicacionSandav.update({ where: { productId }, data: { elegido: false, activo: false } });
     if (publicacion.activo) {
-      await prisma.publicacionSandav.update({ where: { productId }, data: { activo: false } });
       await anotar(user, "Retiró de Sandav", publicacion.product.nombre);
     }
     return this.list();

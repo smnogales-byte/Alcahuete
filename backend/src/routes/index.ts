@@ -107,7 +107,8 @@ router.delete("/products/:id", authMiddleware, requireRole("admin"), productsCon
 // Las fotos son para una página pública: se ven sin sesión, con un nombre imposible de adivinar.
 router.get("/publicaciones/fotos/:archivo", verFoto);
 router.get("/publicaciones", authMiddleware, requireRole("admin"), publicacionesController.list);
-router.post("/publicaciones/mejorar", authMiddleware, requireRole("admin"), recibirUnaFoto, volverAlNegocio, mejorarFoto);
+router.post("/publicaciones/:productId/elegir", authMiddleware, requireRole("admin"), publicacionesController.elegir);
+router.post("/publicaciones/:productId/mejorar", authMiddleware, requireRole("admin"), recibirUnaFoto, volverAlNegocio, mejorarFoto);
 router.put("/publicaciones/:productId", authMiddleware, requireRole("admin"), recibirFotos, volverAlNegocio, publicacionesController.enviar);
 router.delete("/publicaciones/:productId", authMiddleware, requireRole("admin"), publicacionesController.retirar);
 

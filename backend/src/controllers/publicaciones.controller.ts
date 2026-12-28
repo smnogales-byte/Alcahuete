@@ -15,6 +15,7 @@ const responder = (tarea: (req: Request) => Promise<unknown>) => async (req: Req
 
 export const publicacionesController = {
   list: responder(() => publicacionService.list()),
+  elegir: responder((req) => publicacionService.elegir(req.params.productId, (req as any).user)),
   enviar: responder((req) => {
     const recibidos = (req.files ?? {}) as Record<string, Express.Multer.File[]>;
     const grupo = (final: string) =>
@@ -32,6 +33,7 @@ export async function mejorarFoto(req: Request, res: Response) {
     const foto = req.file?.buffer;
     const tipo = foto && TIPOS[extensionDe(foto) ?? ""];
     if (!foto || !tipo) return res.status(400).json({ error: "Esa foto no se puede usar. Sube una en JPG, PNG o WebP." });
+    await publicacionService.exigirElegido(req.params.productId);
     const mejorada = await mejoraFotosService.mejorar(foto, tipo, (req as any).user.username);
     const tipoNuevo = TIPOS[extensionDe(mejorada) ?? ""];
     if (!tipoNuevo) return res.status(502).json({ error: "No se pudo mejorar la foto. Puedes enviar la original o intentarlo otra vez." });

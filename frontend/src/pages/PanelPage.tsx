@@ -275,10 +275,10 @@ function LimiteSandav({ negocio, onListo, fallo }: { negocio: Detalle; onListo: 
     setGuardando(false);
   };
   return (
-    <section className="border border-zinc-200 rounded-2xl p-5 my-4"><h2 className="text-lg font-semibold">Productos en Sandav</h2>
-      <p className="text-zinc-500 mb-4">Tiene {negocio.enSandav} de {negocio.limiteSandav}. La versión gratuita permite 3.</p>
+    <section className="border border-zinc-200 rounded-2xl p-5 my-4"><h2 className="text-lg font-semibold">Productos para Sandav e IA</h2>
+      <p className="text-zinc-500 mb-4">Eligió {negocio.enSandav} de {negocio.limiteSandav}. Puede publicarlos en Sandav y generar su catálogo con IA. La versión gratuita permite 3.</p>
       <form onSubmit={enviar} className="flex flex-wrap items-end gap-3">
-        <label className="block text-sm text-zinc-500">Cuántos puede publicar
+        <label className="block text-sm text-zinc-500">Cuántos productos puede elegir
           <input type="number" inputMode="numeric" min={0} max={1000} step={1} value={valor} onChange={(e) => { setValor(e.target.value); setAviso({ texto: '', error: false }); }} className={`${campo} mt-2`} /></label>
         <button type="submit" disabled={guardando || valor === String(negocio.limiteSandav)} className={botonPrincipal}>Guardar</button>
         <span role={aviso.error ? 'alert' : 'status'} className={`text-sm py-3 ${aviso.error ? 'text-rose-700' : 'text-zinc-500'}`}>{aviso.texto}</span>

@@ -13,7 +13,7 @@ const VISTAS = [
 ] as const;
 type Vista = (typeof VISTAS)[number]['id'];
 
-interface Publicacion { productId: string; activo: boolean; fotos: { vista: string; direccion: string; original?: string }[] }
+interface Publicacion { productId: string; elegido: boolean; activo: boolean; fotos: { vista: string; direccion: string; original?: string }[] }
 interface Estado { negocio: string; limite: number; usados: number; publicaciones: Publicacion[]; ia: Ia }
 /** Sin conexión con la IA, la pantalla funciona con un ejemplo hecho aquí mismo. */
 interface Ia { conectada: boolean; restantes: number }
@@ -77,10 +77,10 @@ async function mejoraDeEjemplo(foto: Blob): Promise<Blob> {
     lienzo.toBlob((b) => (b ? listo(b) : fallo(new Error('No se pudo preparar el ejemplo.'))), 'image/jpeg', 0.88));
 }
 
-async function mejorarConIa(foto: Blob): Promise<Blob> {
+async function mejorarConIa(productId: string, foto: Blob): Promise<Blob> {
   const datos = new FormData();
   datos.append('foto', foto, 'foto.jpg');
-  const res = await fetch('/api/publicaciones/mejorar', {
+  const res = await fetch(`/api/publicaciones/${productId}/mejorar`, {
     method: 'POST', body: datos, headers: { Authorization: `Bearer ${localStorage.getItem('sandav_token')}` },
   });
   if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'No se pudo mejorar la foto.');
@@ -104,7 +104,7 @@ export function ResumenSandav({ estado, error }: { estado: Estado | null; error:
   return (
     <p className="flex items-center gap-2 text-sm text-zinc-600">
       <Store className="w-5 h-5 shrink-0" />
-      <span>En Sandav: <strong className="font-semibold text-zinc-900">{usados} de {limite}</strong> {limite === 1 ? 'producto' : 'productos'}.{usados >= limite && ' Para enviar otro, retira uno.'}</span>
+      <span>Productos elegidos: <strong className="font-semibold text-zinc-900">{usados} de {limite}</strong>. Puedes publicarlos en Sandav y generar su catálogo con IA.{usados >= limite && ' Para elegir otro, quita uno.'}</span>
     </p>
   );
 }
@@ -114,13 +114,14 @@ export function BotonSandav({ producto, estado, onCambio }: { producto: Product;
   if (!estado) return null;
   const publicacion = estado.publicaciones.find((p) => p.productId === producto.id);
   const activo = !!publicacion?.activo;
+  const elegido = !!publicacion?.elegido;
   return (
     <>
-      <button type="button" onClick={() => setAbierto(true)} disabled={!activo && estado.usados >= estado.limite}
+      <button type="button" onClick={() => setAbierto(true)} disabled={!elegido && estado.usados >= estado.limite}
         aria-label={activo ? `Ver ${producto.nombre} en Sandav` : `Publicar ${producto.nombre} en Sandav`}
-        className={activo ? botonLinea : `${botonPrincipal} !h-11 !px-5`}>
+        className={elegido ? botonLinea : `${botonPrincipal} !h-11 !px-5`}>
         {/* estilo-simple.css oculta los elementos con "opacity-5…" que tienen un icono como hijo directo. */}
-        <span className="inline-flex items-center gap-2"><Store className="w-4 h-4" />{activo ? 'Enviado a Sandav' : 'Publicar en Sandav'}</span>
+        <span className="inline-flex items-center gap-2"><Store className="w-4 h-4" />{activo ? 'Enviado a Sandav' : elegido ? 'Elegido, falta enviar' : 'Publicar en Sandav'}</span>
       </button>
       {abierto && <Catalogo producto={producto} negocio={estado.negocio} ia={estado.ia} publicacion={publicacion} onCerrar={() => setAbierto(false)} onCambio={onCambio} />}
     </>
@@ -132,10 +133,12 @@ function Catalogo({ producto, negocio, ia, publicacion, onCerrar, onCambio }: {
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const activo = !!publicacion?.activo;
+  const elegido = !!publicacion?.elegido;
   const guardada = (nombre: string) => publicacion?.fotos.find((f) => f.vista === nombre);
   const [nuevas, setNuevas] = useState<Partial<Record<Vista, Nueva>>>({});
   const [avance, setAvance] = useState('');
-  const [comparando, setComparando] = useState(false);
+  const [paso, setPaso] = useState<'fotos' | 'comparar' | 'catalogo'>('fotos');
+  const [huboEjemplo, setHuboEjemplo] = useState(false);
   const [ocupado, setOcupado] = useState('');
   const [error, setError] = useState('');
   const [listo, setListo] = useState('');
@@ -174,6 +177,7 @@ function Catalogo({ producto, negocio, ia, publicacion, onCerrar, onCambio }: {
     setOcupado('mejorar');
     setError('');
     try {
+      if (!elegido) onCambio(await pedir(`/${producto.id}/elegir`, { method: 'POST' }));
       for (const [i, { id, nombre }] of porMejorar.entries()) {
         setAvance(`${i + 1} de ${porMejorar.length}`);
         let real: Foto | undefined = nuevas[id];
@@ -184,10 +188,11 @@ function Catalogo({ producto, negocio, ia, publicacion, onCerrar, onCambio }: {
           real = abrir(await res.blob());
         }
         const { foto, vista } = real;
-        const mejorada = abrir(await (ia.conectada ? mejorarConIa(foto) : mejoraDeEjemplo(foto)));
+        const mejorada = abrir(await (ia.conectada ? mejorarConIa(producto.id, foto) : mejoraDeEjemplo(foto)));
         setNuevas((n) => ({ ...n, [id]: { foto, vista, mejorada, usarMejorada: true } }));
-        setComparando(true);
+        setPaso('comparar');
       }
+      if (!ia.conectada) setHuboEjemplo(true);
     } catch (err) { setError(mensaje(err)); }
     setOcupado('');
   };
@@ -231,7 +236,7 @@ function Catalogo({ producto, negocio, ia, publicacion, onCerrar, onCambio }: {
       {listo ? (
         <div role="status">
           <h2>{listo}</h2>
-          <p className="text-zinc-600 mt-2 mb-5">El asistente de Sandav recibe las fotos y los datos de {producto.nombre}, prepara su ficha y la muestra en la página cuando Sandav la aprueba.{comparando && !ia.conectada && ' Se enviaron las fotos originales, porque la mejora fue solo un ejemplo.'}</p>
+          <p className="text-zinc-600 mt-2 mb-5">El asistente de Sandav recibe las fotos y los datos de {producto.nombre}, prepara su ficha y la muestra en la página cuando Sandav la aprueba.{huboEjemplo && ' Se enviaron las fotos originales, porque la mejora fue solo un ejemplo.'}</p>
           <div className="text-right"><button type="button" onClick={onCerrar} className={botonPrincipal}>Listo</button></div>
         </div>
       ) : (
@@ -239,7 +244,10 @@ function Catalogo({ producto, negocio, ia, publicacion, onCerrar, onCambio }: {
           <h2>{producto.nombre}</h2>
           <p className="text-sm text-zinc-500 mb-4">De {negocio}. Sube tres fotos reales del producto.</p>
 
-          {comparando ? (
+          {paso === 'catalogo' ? (
+            <VerCatalogo nombre={producto.nombre} negocio={negocio} ficha={ficha} ejemplo={!ia.conectada}
+              fotos={VISTAS.map(({ id, nombre }) => { const n = nuevas[id]; return { nombre, vista: (n?.usarMejorada && n.mejorada ? n.mejorada.vista : fotoDe(id, nombre)) ?? '' }; })} />
+          ) : paso === 'comparar' ? (
             <Comparar nuevas={nuevas} ia={ia} bloqueado={!!ocupado} onElegir={(id, usarMejorada) => setNuevas((n) => ({ ...n, [id]: { ...n[id]!, usarMejorada } }))} />
           ) : <div className="grid grid-cols-3 gap-3">
             {VISTAS.map(({ id, nombre }) => {
@@ -262,30 +270,32 @@ function Catalogo({ producto, negocio, ia, publicacion, onCerrar, onCambio }: {
             <button type="button" onClick={mejorar} disabled={!!ocupado || !completas || (ia.conectada && ia.restantes < porMejorar.length)} className={botonLinea}>
               <span className="inline-flex items-center gap-2">
                 {ocupado === 'mejorar' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-                {ocupado === 'mejorar' ? `Mejorando foto ${avance}` : sinMejorar.length === 0 ? 'Mejorar otra vez' : 'Mejorar con IA'}
+                {ocupado === 'mejorar' ? `Mejorando foto ${avance}` : sinMejorar.length === 0 ? 'Generar otra vez' : 'Generar catálogo con IA'}
               </span>
             </button>
-            {sinMejorar.length < VISTAS.length && <button type="button" onClick={() => setComparando(!comparando)} disabled={!!ocupado} className={botonLinea}>{comparando ? 'Cambiar fotos' : 'Comparar fotos'}</button>}
+            {sinMejorar.length < VISTAS.length && ([['fotos', 'Cambiar fotos'], ['comparar', 'Comparar fotos'], ['catalogo', 'Ver catálogo']] as const).filter(([p]) => p !== paso).map(([p, rotulo]) => (
+              <button key={p} type="button" onClick={() => setPaso(p)} disabled={!!ocupado} className={botonLinea}>{rotulo}</button>
+            ))}
           </div>
           <p className="text-sm text-zinc-500 mt-2">
             {!ia.conectada ? 'La IA todavía no está conectada. El botón muestra un ejemplo de cómo funcionará.'
               : ia.restantes < porMejorar.length ? 'Ya se usaron las mejoras de hoy. Mañana puedes mejorar más fotos.'
-              : 'Es opcional. Las fotos se envían a Google para mejorar la luz y el fondo.'}
+              : 'Es opcional. Las fotos se envían a Google para mejorar la luz y el fondo.'}{!elegido && ' Al generarlo, este producto ocupa uno de tus lugares.'}
           </p>
 
-          <h3 className="mt-5 mb-1">Datos que se envían</h3>
+          {paso !== 'catalogo' && <><h3 className="mt-5 mb-1">Datos que se envían</h3>
           <dl>
             {ficha.map(([nombre, valor]) => (
               <div key={nombre} className="flex justify-between gap-6 py-2 border-t border-zinc-200 text-sm">
                 <dt className="text-zinc-500">{nombre}</dt><dd className="font-medium text-right min-w-0 break-words">{valor}</dd>
               </div>
             ))}
-          </dl>
+          </dl></>}
           <p className="text-sm text-zinc-500 mt-2">También van las existencias. No se envían costos, clientes ni ventas.</p>
 
           <p role="alert" className="text-rose-700 text-sm min-h-5 my-2">{error}</p>
           <div className="flex flex-wrap justify-end gap-3">
-            {activo && <button type="button" onClick={retirar} disabled={!!ocupado} className={`${botonLinea} !h-12 !text-rose-700 mr-auto`}>Retirar de Sandav</button>}
+            {elegido && <button type="button" onClick={retirar} disabled={!!ocupado} className={`${botonLinea} !h-12 !text-rose-700 mr-auto`}>{activo ? 'Retirar de Sandav' : 'Quitar de elegidos'}</button>}
             <button type="button" onClick={onCerrar} disabled={!!ocupado} className={`${botonLinea} !h-12`}>Cerrar</button>
             <button type="submit" disabled={!!ocupado || (activo && !cambio)} className={botonPrincipal}>
               <span className="inline-flex items-center gap-2">{ocupado === 'enviar' && <Loader2 className="w-5 h-5 animate-spin" />}{activo ? 'Guardar fotos' : 'Enviar a Sandav'}</span>
@@ -326,5 +336,34 @@ function Comparar({ nuevas, ia, bloqueado, onElegir }: {
         );
       })}
     </div>
+  );
+}
+
+/** Cómo se ve el producto armado: sus tres fotos, sus datos y el negocio que lo vende. */
+function VerCatalogo({ nombre, negocio, ficha, fotos, ejemplo }: {
+  nombre: string; negocio: string; ficha: [string, string][]; fotos: { nombre: string; vista: string }[]; ejemplo: boolean;
+}) {
+  const [frente, ...otras] = fotos;
+  return (
+    <section aria-label="Catálogo" className="rounded-2xl border border-zinc-200 p-4 md:grid md:grid-cols-2 md:gap-5">
+      <div>
+        <img src={frente.vista} alt={`${nombre}, ${frente.nombre}`} className="w-full aspect-square object-contain rounded-xl" />
+        <div className="grid grid-cols-2 gap-2 mt-2">
+          {otras.map((f) => <img key={f.nombre} src={f.vista} alt={`${nombre}, ${f.nombre}`} className="w-full aspect-square object-contain rounded-xl" />)}
+        </div>
+      </div>
+      <div className="mt-4 md:mt-0">
+        <p className="text-sm text-zinc-500">{negocio}</p>
+        <h3>{nombre}</h3>
+        <dl className="mt-3">
+          {ficha.map(([dato, valor]) => (
+            <div key={dato} className="flex justify-between gap-4 py-2 border-t border-zinc-200 text-sm">
+              <dt className="text-zinc-500">{dato}</dt><dd className="font-medium text-right min-w-0 break-words">{valor}</dd>
+            </div>
+          ))}
+        </dl>
+        {ejemplo && <p className="text-sm text-zinc-500 mt-3">Vista de ejemplo. En Sandav el asistente escribe además la descripción.</p>}
+      </div>
+    </section>
   );
 }

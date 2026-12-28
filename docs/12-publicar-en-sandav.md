@@ -7,15 +7,16 @@ elección y las fotos: el asistente de Sandav la lee, escribe la ficha con IA y 
 
 1. El administrador entra a **Bodega** (Ir a, Bodega) y pulsa **Publicar en Sandav** en un producto.
 2. Sube tres fotos reales: frente, lateral y atrás. Las tres son obligatorias.
-3. Si quiere, pulsa **Mejorar con IA**, compara cada foto con la original y elige cuál usar.
+3. Si quiere, pulsa **Generar catálogo con IA**, compara cada foto con la original, elige cuál usar y abre **Ver catálogo**.
 4. Revisa los datos y pulsa **Enviar a Sandav**.
 
 Para cambiar las fotos o retirarlo, pulsa **Enviado a Sandav** en el mismo producto.
 
 ## Límite
 
-Cada negocio puede tener 3 productos a la vez. El super administrador lo cambia en la página del negocio
-(`negocios.limite_sandav`, de 0 a 1000). Si lo baja, no se retira nada: el negocio no puede enviar más
+Cada negocio puede elegir 3 productos a la vez. Solo con esos puede publicar y usar la IA: generar el catálogo
+ocupa el lugar aunque todavía no se envíe, y **Quitar de elegidos** o **Retirar de Sandav** lo libera. El super administrador lo cambia en la página del negocio
+(`negocios.limite_sandav`, de 0 a 1000). Si lo baja, no se quita nada: el negocio no puede elegir más
 hasta quedar por debajo.
 
 ## Lo que lee el asistente
@@ -25,7 +26,8 @@ Tabla `"PublicacionSandav"`, en la base de cada negocio:
 | Columna | Qué tiene |
 |---|---|
 | `productId` | El producto |
-| `activo` | `true` si debe estar en Sandav |
+| `elegido` | `true` si ocupa uno de los lugares del negocio |
+| `activo` | `true` si debe estar en Sandav. Es el que lee el asistente |
 | `fotos` | Lista ordenada: `{ "vista": "Frente", "direccion": "/api/publicaciones/fotos/….jpg" }`. También `Lateral` y `Atrás` |
 
 - Las fotos se piden a Alcahuete sin sesión. Si una cambia, su dirección también.
@@ -47,7 +49,7 @@ Está lista la estructura, sin conectar y sin probar con el servicio real. Se co
 
 | | Sin clave | Con clave |
 |---|---|---|
-| Botón **Mejorar con IA** | Ejemplo hecho en el navegador, con el letrero EJEMPLO | Envía cada foto a Gemini |
+| Botón **Generar catálogo con IA** | Ejemplo hecho en el navegador, con el letrero EJEMPLO | Envía cada foto a Gemini |
 | Qué se publica | Siempre las originales | La que elija el administrador |
 | Costo | Ninguno | Por foto, también al repetir |
 
