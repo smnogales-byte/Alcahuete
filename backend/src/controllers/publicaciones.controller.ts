@@ -2,7 +2,7 @@ import { Request, RequestHandler, Response } from "express";
 import multer from "multer";
 import path from "path";
 import { mejoraFotosService } from "../services/mejoraFotos.service";
-import { CARPETA_FOTOS, extensionDe, guardarFoto, publicacionService, Vista, VISTAS } from "../services/publicacion.service";
+import { CARPETA_FOTOS, extensionDe, publicacionService, Vista, VISTAS } from "../services/publicacion.service";
 
 export const responder = (tarea: (req: Request) => Promise<unknown>) => async (req: Request, res: Response) => {
   try {
@@ -55,14 +55,6 @@ const recibir = (leer: RequestHandler): RequestHandler => (req, res, next) =>
 export const recibirFotos = recibir(subida.fields(Object.keys(VISTAS).flatMap((v) => [v, `${v}_mejorada`]).map((name) => ({ name, maxCount: 1 }))));
 export const recibirFotosCatalogo = recibir(subida.array("nuevas", 40));
 export const recibirUnaFoto = recibir(subida.single("foto"));
-
-/** Bodega sube las fotos de una variante y recibe sus direcciones para guardarlas en ella. */
-export const recibirFotosVariante = recibir(subida.array("fotos", 8));
-export const subirFotosVariante = responder(async (req) => {
-  const fotos = ((req.files ?? []) as Express.Multer.File[]).map((f) => f.buffer);
-  if (fotos.length === 0 || !fotos.every(extensionDe)) throw Object.assign(new Error("Sube las fotos en JPG, PNG o WebP."), { status: 400 });
-  return { direcciones: await Promise.all(fotos.map(guardarFoto)) };
-});
 
 export function verFoto(req: Request, res: Response) {
   const archivo = path.basename(req.params.archivo);

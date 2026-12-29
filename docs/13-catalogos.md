@@ -19,7 +19,7 @@ Ventas elige un producto y arma un catálogo de varias páginas en tamaño A4.
 |---|---|---|
 | Portada, título y detalles | Fotos, nombre, categoría, material, género y tallas del producto | Sin fotos no hay catálogo |
 | Medidas | Las que escribe Ventas | No sale |
-| Todas las fotos | Las de las variantes, que sube Bodega, y las que agrega Ventas | No sale |
+| Todas las fotos | Las guardadas en las variantes y las que agrega Ventas | No sale |
 | Colores | Los colores registrados, con su foto. Sin foto sale un tono aproximado, según el nombre | No sale |
 | Evita estafas | Ajustes: `catalogo_transporte`, `catalogo_pago`, `catalogo_ruc`, `catalogo_consejos` | No sale |
 | Redes sociales | Ajustes: `catalogo_facebook`, `catalogo_instagram`, `catalogo_tiktok`, `catalogo_whatsapp` | No sale |
@@ -40,6 +40,5 @@ El fondo **Producto** sale del primer color registrado. Si el nombre no dice un 
 
 - `frontend/src/components/DisenoCatalogo.ts`: los estilos, fondos y dibujos. Se guardan en `Catalogo.diseno`.
 - `backend/src/services/catalogo.service.ts`: datos, medidas y fotos. Tabla `"Catalogo"`.
-- `frontend/src/components/FotosVariante.tsx`: Bodega sube fotos desde su equipo (`POST /api/variants/fotos`).
 - `frontend/src/components/Catalogos.tsx`: la lista y la pantalla para armarlo.
 - `frontend/src/components/HojasCatalogo.tsx` y `frontend/src/catalogo.css`: las páginas.

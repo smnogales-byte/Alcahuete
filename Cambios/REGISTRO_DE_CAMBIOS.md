@@ -19,7 +19,6 @@
 - Se puede hacer con cualquier producto y no ocupa publicaciones de Sandav. "Mejorar fotos con IA" también sirve con cualquier producto.
 - El super administrador autoriza cuántas fotos con IA puede mejorar cada negocio, en total y no por día. Los negocios que ya existían empiezan con 30 y los nuevos, con 3.
 - El catálogo trae solo todas las fotos del producto, agrupadas por color. Ventas elige entre todas las fotos o tres principales y los colores.
-- Bodega sube fotos desde su equipo al crear variantes; las tallas del mismo color comparten las fotos.
 - Lista de Catálogos con filtro por categoría, colores y fotos de cada producto.
 - Ventas elige el estilo del catálogo (cuatro), el fondo (seis y el color del producto) y su dibujo (liso, líneas o puntos).
 - El asistente de Sandav ya recibe solo los productos elegidos, con sus tres fotos. Se cambió en su propio proyecto.

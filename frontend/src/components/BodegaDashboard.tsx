@@ -1,6 +1,5 @@
 'use client';
 
-import FotosVariante, { escribirFotos, leerFotos } from '@/components/FotosVariante';
 import { useState, useMemo, useEffect } from 'react';
 import { useSearchParams } from '@/lib/useSearchParams';
 import { useRole } from '@/context/RoleContext';
@@ -405,13 +404,6 @@ export default function BodegaDashboard() {
     updated[idx] = { ...updated[idx], [key]: value };
     setNewVariantRows(updated);
   };
-
-  /** Las tallas del mismo color llevan las mismas fotos: se ponen también en las filas de ese color que aún no tienen. */
-  const fotosDeFila = (idx: number, fotos: string[]) => setNewVariantRows((filas) => {
-    const colorDe = (fila: Record<string, string>) => (Object.entries(fila).find(([dato]) => dato.trim().toLowerCase() === 'color')?.[1] ?? '').trim().toLowerCase();
-    const color = colorDe(filas[idx]);
-    return filas.map((fila, i) => (i === idx || (color && colorDe(fila) === color && !fila.__imagen) ? { ...fila, __imagen: escribirFotos(fotos) } : fila));
-  });
 
   const removeVariantRow = (idx: number) => {
     if (newVariantRows.length <= 1) return;
@@ -1175,7 +1167,7 @@ export default function BodegaDashboard() {
                   <thead>
                     <tr className="border-b border-zinc-200 dark:border-zinc-800 text-[9px] font-black uppercase tracking-widest text-zinc-400">
                       {newProductAttributes.map(a => <th key={a.nombre} className="p-3">{a.nombre}{a.requerido && <span className="text-red-500 ml-0.5">*</span>}</th>)}
-                      <th className="p-3">Fotos</th>
+                      <th className="p-3">Imagen URL</th>
                       <th className="p-3">Stock</th>
                       <th className="p-3 text-center">Acciones</th>
                     </tr>
@@ -1197,7 +1189,7 @@ export default function BodegaDashboard() {
                             )}
                           </td>
                         ))}
-                        <td className="p-2"><FotosVariante nombre={`fila ${idx + 1}`} fotos={leerFotos(row.__imagen)} onCambio={(fotos) => fotosDeFila(idx, fotos)} /></td>
+                        <td className="p-2"><input type="text" value={row.__imagen || ''} onChange={e => updateVariantRow(idx, '__imagen', e.target.value)} className="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl p-3 text-xs font-bold outline-none dark:text-white text-primary" placeholder="https://..." /></td>
                         <td className="p-2"><input type="number" value={row.__stock || ''} onChange={e => updateVariantRow(idx, '__stock', e.target.value)} className="w-full bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-300 dark:border-emerald-700 rounded-xl p-3 text-xs font-black text-emerald-600 dark:text-emerald-400 outline-none [&::-webkit-inner-spin-button]:appearance-none" placeholder="Stock" /></td>
                         <td className="p-2 text-center">
                           <button type="button" onClick={() => removeVariantRow(idx)} disabled={newVariantRows.length <= 1} className="p-2 hover:bg-rose-100 dark:hover:bg-rose-900/30 text-rose-500 rounded-xl transition-all disabled:opacity-30"><Trash2 className="w-4 h-4" /></button>
@@ -1277,8 +1269,8 @@ export default function BodegaDashboard() {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div>
-                <label className="text-[10px] font-black uppercase text-zinc-500 mb-2 block tracking-widest">Fotos (Opcional)</label>
-                <FotosVariante nombre="la variante" fotos={leerFotos(varImagenUrl)} onCambio={(fotos) => setVarImagenUrl(escribirFotos(fotos))} />
+                <label className="text-[10px] font-black uppercase text-zinc-500 mb-2 block tracking-widest">Imagen URL (Opcional)</label>
+                <input value={varImagenUrl} onChange={(e) => setVarImagenUrl(e.target.value)} className="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl px-4 py-3 text-sm font-bold focus:ring-2 focus:ring-primary outline-none text-primary" placeholder="https://..." />
               </div>
               <div>
                 <label className="text-[10px] font-black uppercase text-zinc-500 mb-2 block tracking-widest">Stock Entrante</label>
@@ -1432,10 +1424,8 @@ export default function BodegaDashboard() {
                 ))}
               </div>
             ) : (
-              <p className="text-center font-bold text-sm text-zinc-400 py-8 border-2 border-dashed border-zinc-200 dark:border-zinc-800 rounded-2xl">Esta variante no tiene fotos registradas. Súbelas abajo.</p>
+              <p className="text-center font-bold text-sm text-zinc-400 py-8 border-2 border-dashed border-zinc-200 dark:border-zinc-800 rounded-2xl">Esta variante no tiene fotos registradas. Añade enlaces JPG o PNG abajo.</p>
             )}
-
-            <FotosVariante nombre={activeVariant.sku} fotos={[]} onCambio={(nuevas) => setPhotoList((antes) => [...antes, ...nuevas])} />
 
             <div className="pt-2 border-t border-zinc-100 dark:border-zinc-800">
               <label className="text-[10px] font-black uppercase text-zinc-500 mb-2 block tracking-widest">Añadir Nueva Foto por URL</label>
