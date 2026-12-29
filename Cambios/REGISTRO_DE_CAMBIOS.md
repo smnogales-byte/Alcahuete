@@ -16,7 +16,8 @@
 - Páginas: portada, título, detalles, medidas, colores, evita estafas y redes sociales.
 - Todo sale de lo que registró el negocio. Si falta un dato, su página no sale y se avisa cuál es.
 - Los datos de pago, envío y redes los escribe el administrador de cada negocio en Ajustes.
-- Se puede hacer con cualquier producto y no ocupa publicaciones de Sandav. "Mejorar fotos con IA" también sirve con cualquier producto, hasta el tope diario del negocio.
+- Se puede hacer con cualquier producto y no ocupa publicaciones de Sandav. "Mejorar fotos con IA" también sirve con cualquier producto.
+- El super administrador autoriza cuántas fotos con IA puede mejorar cada negocio, en total y no por día. Los negocios que ya existían empiezan con 30 y los nuevos, con 3.
 - El asistente de Sandav ya recibe solo los productos elegidos, con sus tres fotos. Se cambió en su propio proyecto.
 - `Iniciar_Programa.sh` enciende también la IA gratuita de fotos, si está configurada.
 - Tabla nueva `Catalogo`. Ver `docs/13-catalogos.md`.

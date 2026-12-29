@@ -16,7 +16,12 @@ type Vista = (typeof VISTAS)[number]['id'];
 interface Publicacion { productId: string; elegido: boolean; activo: boolean; fotos: { vista: string; direccion: string; original?: string }[] }
 interface Estado { negocio: string; limite: number; usados: number; publicaciones: Publicacion[]; ia: Ia }
 /** Sin conexión con la IA, la pantalla funciona con un ejemplo hecho aquí mismo. */
-export interface Ia { conectada: boolean; restantes: number; nombre?: string; enEsteEquipo?: boolean }
+export interface Ia { conectada: boolean; autorizadas: number; restantes: number; nombre?: string; enEsteEquipo?: boolean }
+/** Cuántas fotos puede mejorar todavía el negocio, de las que autorizó el super administrador. */
+export const cupoDeFotos = ({ autorizadas, restantes }: Ia) =>
+  autorizadas === 0 ? 'El super administrador todavía no autorizó fotos con IA para este negocio.'
+    : restantes === 0 ? `Ya se usaron las ${autorizadas} fotos autorizadas. Pide más al super administrador.`
+      : `Te ${restantes === 1 ? 'queda 1 foto' : `quedan ${restantes} fotos`} de ${autorizadas} para mejorar con IA.`;
 interface Foto { foto: Blob; vista: string }
 type Nueva = Foto & { mejorada?: Foto; usarMejorada?: boolean };
 
@@ -220,6 +225,8 @@ function Catalogo({ producto, negocio, ia, publicacion, onCerrar, onCambio }: {
       }
       if (!ia.conectada) setHuboEjemplo(true);
     } catch (err) { setError(mensaje(err)); }
+    // Trae cuántas fotos quedan. Si no se puede, sigue valiendo el número anterior.
+    if (ia.conectada) await pedir().then(onCambio).catch(() => {});
     setOcupado('');
   };
 
@@ -305,9 +312,9 @@ function Catalogo({ producto, negocio, ia, publicacion, onCerrar, onCambio }: {
           </div>
           <p className="text-sm text-zinc-500 mt-2">
             {!ia.conectada ? 'La IA todavía no está conectada. El botón muestra un ejemplo de cómo funcionará.'
-              : ia.restantes < porMejorar.length ? 'Ya se usaron las mejoras de hoy. Mañana puedes mejorar más fotos.'
+              : ia.restantes < porMejorar.length ? `${cupoDeFotos(ia)}${ia.restantes > 0 ? ` Aquí hacen falta ${porMejorar.length}: pide más al super administrador.` : ''}`
               : ia.enEsteEquipo ? 'Es opcional. La IA gratuita de este equipo mejora la luz y el fondo. Tarda unos 2 minutos por foto: no cierres esta página.'
-              : `Es opcional. Las fotos se envían a ${ia.nombre} para mejorar la luz y el fondo.`}{!elegido && ' Al generarlo, este producto ocupa uno de tus lugares.'}
+              : `Es opcional. Las fotos se envían a ${ia.nombre} para mejorar la luz y el fondo.`}{ia.conectada && ia.restantes >= porMejorar.length && ` ${cupoDeFotos(ia)}`}{!elegido && ' Al generarlo, este producto ocupa uno de tus lugares.'}
           </p>
 
           {paso !== 'catalogo' && <><h3 className="mt-5 mb-1">Datos que se envían</h3>

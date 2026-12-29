@@ -73,7 +73,7 @@ export const catalogoService = {
     };
   },
 
-  /** La IA del catálogo sirve con cualquier producto. Solo la limita el tope diario del negocio. */
+  /** La IA del catálogo sirve con cualquier producto. Solo la limitan las fotos que autorizó el super administrador. */
   async exigirProducto(productId: string) {
     if (!(await prisma.product.findUnique({ where: { id: productId }, select: { id: true } }))) throw falla("Producto no encontrado", 404);
   },

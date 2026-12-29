@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowDown, ArrowLeft, ArrowUp, Camera, Loader2, Plus, Sparkles, X } from 'lucide-react';
 import { botonLinea, botonPrincipal } from '@/components/CrearClave';
-import { mejorarConIa, mensaje, prepararFoto, type Ia } from '@/components/PublicarSandav';
+import { cupoDeFotos, mejorarConIa, mensaje, prepararFoto, type Ia } from '@/components/PublicarSandav';
 import type { Product, Variant } from '@/lib/types';
 import { datoDe, ordenarTallas } from '@/lib/variantes';
 import { hojasDe, VerHoja, type Medidas } from './HojasCatalogo';
@@ -267,13 +267,14 @@ function Editor({ producto, soloVer, onVolver }: { producto: Product; soloVer: b
             {ia.conectada && <button type="button" onClick={() => mejorar(porMejorar)} disabled={!!ocupado || porMejorar.length === 0} className={`${botonPrincipal} w-full`}>
               {avance && ocupado && ocupado !== 'guardar' ? <Loader2 className="w-5 h-5 animate-spin" /> : <Sparkles className="w-5 h-5" />}
               {avance && ocupado && ocupado !== 'guardar' ? `Mejorando foto${avance}` : Object.keys(mejoradas).length > 0 && porMejorar.length === 0 ? 'Compara y elige arriba'
-                : porMejorar.length === 0 ? 'Fotos ya revisadas' : `Mejorar ${porMejorar.length === 1 ? '1 foto' : `${porMejorar.length} fotos`}`}
+                : ia.restantes === 0 ? 'Sin fotos autorizadas' : porMejorar.length === 0 ? 'Fotos ya revisadas' : `Mejorar ${porMejorar.length === 1 ? '1 foto' : `${porMejorar.length} fotos`}`}
             </button>}
             <p className="text-sm text-zinc-600 mt-2">
               {!ia.conectada ? 'La mejora de fotos con IA todavía no está conectada.'
-                : ia.restantes === 0 ? 'Ya se usaron las mejoras de hoy.'
+                : ia.restantes === 0 ? cupoDeFotos(ia)
                 : ia.enEsteEquipo ? 'Mejora la luz y el fondo. Tarda unos 2 minutos por foto: no cierres esta página. Después comparas y eliges.'
                 : `Mejora la luz y el fondo. Las fotos se envían a ${ia.nombre}. Después comparas y eliges.`}
+              {ia.conectada && ia.restantes > 0 && <span className="block mt-1 font-semibold text-zinc-900">{cupoDeFotos(ia)}</span>}
             </p>
             </div>
           </section>

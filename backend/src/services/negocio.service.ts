@@ -1,3 +1,4 @@
+import type { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { randomBytes, randomUUID } from "crypto";
 import { baseInicial, cerrarCliente, clienteDe } from "../config/database";
@@ -23,12 +24,25 @@ function exigirNombre(nombre: string) {
 }
 
 const LIMITE_MAXIMO = 1000;
+const FOTOS_MAXIMO = 100_000;
+
+const exigirLimite = (limite: unknown, maximo: number) => {
+  if (!Number.isInteger(limite) || (limite as number) < 0 || (limite as number) > maximo) {
+    throw falla(`Escribe un número entero de 0 a ${maximo}.`);
+  }
+  return limite as number;
+};
 
 const usos = new Map<string, number>();
 
 const SELECCION = `SELECT id, nombre, vende, dueno, dueno_usuario AS "duenoUsuario", telefono,
   base_datos AS "baseDatos", activo, creado_en AS "creadoEn", ultimo_uso AS "ultimoUso",
-  limite_sandav AS "limiteSandav" FROM negocios WHERE listo`;
+  limite_sandav AS "limiteSandav", limite_fotos_ia AS "limiteFotosIa" FROM negocios WHERE listo`;
+
+/** Las que fallaron no gastan de las autorizadas. */
+export const ACCION_MEJORA = "Mejoró una foto con IA";
+export const fotosMejoradas = (db: Pick<PrismaClient, "auditLog">) =>
+  db.auditLog.count({ where: { tipo: "mejora_ia", accion: ACCION_MEJORA } });
 
 export const negocioService = {
   async porId(id: string): Promise<Negocio | null> {
@@ -73,17 +87,22 @@ export const negocioService = {
       orderBy: { createdAt: "asc" },
     });
     const enSandav = await clienteDe(baseDatos).publicacionSandav.count({ where: { elegido: true } }).catch(() => 0);
-    return { ...negocio, usuarios, enSandav };
+    const fotosIaUsadas = await fotosMejoradas(clienteDe(baseDatos)).catch(() => 0);
+    return { ...negocio, usuarios, enSandav, fotosIaUsadas };
   },
 
   /** Si baja del número que ya tiene enviados, no se quita ninguno: solo no puede elegir más. */
   async cambiarLimiteSandav(id: string, limite: unknown, quien: string) {
     const negocio = await this.exigir(id);
-    if (!Number.isInteger(limite) || (limite as number) < 0 || (limite as number) > LIMITE_MAXIMO) {
-      throw falla(`Escribe un número entero de 0 a ${LIMITE_MAXIMO}.`);
-    }
-    await panelDb().$executeRaw`UPDATE negocios SET limite_sandav = ${limite as number}::int WHERE id = ${id}`;
-    await this.anotar(quien, `Cambió de ${negocio.limiteSandav} a ${limite} los productos que ${negocio.nombre} puede publicar y mejorar con IA`, id);
+    await panelDb().$executeRaw`UPDATE negocios SET limite_sandav = ${exigirLimite(limite, LIMITE_MAXIMO)}::int WHERE id = ${id}`;
+    await this.anotar(quien, `Cambió de ${negocio.limiteSandav} a ${limite} los productos que ${negocio.nombre} puede publicar en Sandav`, id);
+  },
+
+  /** Es el total autorizado, no lo que queda: lo que ya usó sigue contando. */
+  async autorizarFotosIa(id: string, limite: unknown, quien: string) {
+    const negocio = await this.exigir(id);
+    await panelDb().$executeRaw`UPDATE negocios SET limite_fotos_ia = ${exigirLimite(limite, FOTOS_MAXIMO)}::int WHERE id = ${id}`;
+    await this.anotar(quien, `Cambió de ${negocio.limiteFotosIa} a ${limite} las fotos que ${negocio.nombre} puede mejorar con IA`, id);
   },
 
   async crear(datos: Record<string, unknown>, quien: string) {

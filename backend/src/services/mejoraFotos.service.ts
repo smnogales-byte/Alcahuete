@@ -1,4 +1,6 @@
 import { prisma } from "../config/database";
+import { negocioActual } from "../config/contexto";
+import { ACCION_MEJORA, fotosMejoradas, negocioService } from "./negocio.service";
 
 /**
  * Mejora de fotos con IA, siempre por medio de una API. Qué IA se usa lo dice backend/.env:
@@ -26,12 +28,6 @@ interface Formato {
   pedir(foto: Buffer, tipo: string, modelo: string): { headers?: Record<string, string>; body: string | FormData };
   leer(respuesta: any): Buffer | null;
 }
-
-/** Cada mejora se cobra: este tope diario por negocio evita sorpresas. */
-const porDia = () => {
-  const n = Number(process.env.MEJORAS_POR_DIA || 30);
-  return Number.isInteger(n) && n >= 0 ? n : 30;
-};
 
 /** Última imagen que venga en la respuesta, que es la definitiva. */
 function buscarImagen(valor: unknown): Buffer | null {
@@ -107,37 +103,36 @@ async function pedirMejora(foto: Buffer, tipo: string): Promise<Buffer> {
   return imagen;
 }
 
-const usadasHoy = (db: Pick<typeof prisma, "auditLog">) => {
-  const hoy = new Date();
-  hoy.setHours(0, 0, 0, 0);
-  return db.auditLog.count({ where: { tipo: TIPO, fecha: { gte: hoy } } });
-};
+/** Cuántas fotos autorizó el super administrador a este negocio, en total. */
+const autorizadasAlNegocio = async () => (await negocioService.exigir(negocioActual().negocioId)).limiteFotosIa;
 
 export const mejoraFotosService = {
   conectada: () => conexion() !== null,
 
   async estado() {
     const ia = conexion();
-    if (!ia) return { conectada: false, restantes: 0 };
-    const restantes = Math.max(0, porDia() - (await usadasHoy(prisma)));
-    return { conectada: true, restantes, nombre: ia.nombre, enEsteEquipo: ia.enEsteEquipo };
+    if (!ia) return { conectada: false, autorizadas: 0, restantes: 0 };
+    const autorizadas = await autorizadasAlNegocio();
+    const restantes = Math.max(0, autorizadas - (await fotosMejoradas(prisma)));
+    return { conectada: true, autorizadas, restantes, nombre: ia.nombre, enEsteEquipo: ia.enEsteEquipo };
   },
 
   async mejorar(foto: Buffer, tipo: string, usuario: string): Promise<Buffer> {
     const ia = conexion();
     if (!ia) throw falla("La IA todavía no está conectada.", 409);
-    // Se anota antes de pedirla, para que dos pedidos juntos no pasen del tope.
+    const autorizadas = await autorizadasAlNegocio();
+    // Se anota antes de pedirla, para que dos pedidos juntos no pasen de lo autorizado.
     const { id } = await prisma.$transaction(async (db) => {
       await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('mejoras_ia'))`;
-      if ((await usadasHoy(db as any)) >= porDia()) throw falla("Ya se usaron las mejoras de hoy. Vuelve a intentarlo mañana.", 429);
+      if ((await fotosMejoradas(db as any)) >= autorizadas) throw falla("No quedan fotos autorizadas para mejorar con IA. Pide más al super administrador.", 409);
       return db.auditLog.create({
-        data: { usuario, accion: "Mejoró una foto con IA", entidad: "Foto para Sandav", detalles: `Foto enviada a ${ia.nombre} para mejorarla`, tipo: TIPO },
+        data: { usuario, accion: ACCION_MEJORA, entidad: "Foto para Sandav", detalles: `Foto enviada a ${ia.nombre} para mejorarla`, tipo: TIPO },
       });
     });
     try {
       return await pedirMejora(foto, tipo);
     } catch (e) {
-      // Se conserva la cuenta: un intento fallido también pudo cobrarse.
+      // Al cambiar la acción, este intento deja de gastar de las fotos autorizadas.
       console.error("Error al mejorar una foto:", e);
       const apagada = e instanceof TypeError;
       await prisma.auditLog.update({ where: { id }, data: { accion: "Falló la mejora de una foto con IA" } }).catch(() => {});

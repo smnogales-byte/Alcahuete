@@ -69,7 +69,8 @@ IA_LOCAL_CARPETA="/ruta/IA de fotos" IA_FOTOS_CLAVE="una-clave-larga" node ia-lo
 
 La carpeta tiene `entorno` (Python 3.12 con `mflux==0.25.0`) y `modelo` (`Runpod/FLUX.2-klein-4B-mflux-4bit`).
 
-- `MEJORAS_POR_DIA` (30) es el tope diario de fotos por negocio. Cada intento queda en la auditoría.
+- El super administrador autoriza cuántas fotos en total puede mejorar cada negocio (`negocios.limite_fotos_ia`).
+  Los negocios nuevos empiezan con 3. Cada intento queda en la auditoría; los que fallan no gastan.
 - Si se publica la mejorada, la real se guarda en `original`, dentro de `fotos`. El asistente usa `direccion`.
 
 **En Sandav:** el flujo `1. Traer productos` usa esta consulta y estas fotos cuando la base del negocio tiene la tabla.

@@ -21,7 +21,7 @@ interface Negocio {
   activo: boolean; creadoEn: string; ultimoUso: string | null; usuarios: number | null;
 }
 interface Usuario { id: string; username: string; nombre: string; rol: string; activo: boolean }
-type Detalle = Omit<Negocio, 'usuarios'> & { usuarios: Usuario[]; limiteSandav: number; enSandav: number };
+type Detalle = Omit<Negocio, 'usuarios'> & { usuarios: Usuario[]; limiteSandav: number; enSandav: number; limiteFotosIa: number; fotosIaUsadas: number };
 interface Acceso { titulo: string; nombre: string; usuario: string; clave: string }
 type Vista = { en: 'lista' } | { en: 'nuevo' } | { en: 'actividad' } | { en: 'negocio'; id: string } | { en: 'acceso'; acceso: Acceso };
 
@@ -260,27 +260,29 @@ function Editar({ negocio, onCerrar, onListo, fallo }: { negocio: Detalle; onCer
   );
 }
 
-function LimiteSandav({ negocio, onListo, fallo }: { negocio: Detalle; onListo: () => Promise<unknown>; fallo: (e: unknown) => string }) {
-  const [valor, setValor] = useState(String(negocio.limiteSandav));
+function Limite({ titulo, texto, etiqueta, ruta, actual, maximo, onListo, fallo }: {
+  titulo: string; texto: string; etiqueta: string; ruta: string; actual: number; maximo: number; onListo: () => Promise<unknown>; fallo: (e: unknown) => string;
+}) {
+  const [valor, setValor] = useState(String(actual));
   const [aviso, setAviso] = useState({ texto: '', error: false });
   const [guardando, setGuardando] = useState(false);
   const enviar = async (e: FormEvent) => {
     e.preventDefault();
     setGuardando(true);
     try {
-      await pedir(`/negocios/${negocio.id}/limite-sandav`, 'POST', { limite: valor.trim() === '' ? null : Number(valor) });
+      await pedir(ruta, 'POST', { limite: valor.trim() === '' ? null : Number(valor) });
       await onListo();
       setAviso({ texto: 'Guardado', error: false });
     } catch (err) { setAviso({ texto: fallo(err), error: true }); }
     setGuardando(false);
   };
   return (
-    <section className="border border-zinc-200 rounded-2xl p-5 my-4"><h2 className="text-lg font-semibold">Productos para Sandav e IA</h2>
-      <p className="text-zinc-500 mb-4">Eligió {negocio.enSandav} de {negocio.limiteSandav}. Puede publicarlos en Sandav y generar su catálogo con IA. La versión gratuita permite 3.</p>
+    <section className="border border-zinc-200 rounded-2xl p-5"><h2 className="text-lg font-semibold">{titulo}</h2>
+      <p className="text-zinc-500 mb-4">{texto}</p>
       <form onSubmit={enviar} className="flex flex-wrap items-end gap-3">
-        <label className="block text-sm text-zinc-500">Cuántos productos puede elegir
-          <input type="number" inputMode="numeric" min={0} max={1000} step={1} value={valor} onChange={(e) => { setValor(e.target.value); setAviso({ texto: '', error: false }); }} className={`${campo} mt-2`} /></label>
-        <button type="submit" disabled={guardando || valor === String(negocio.limiteSandav)} className={botonPrincipal}>Guardar</button>
+        <label className="block text-sm text-zinc-500">{etiqueta}
+          <input type="number" inputMode="numeric" min={0} max={maximo} step={1} value={valor} onChange={(e) => { setValor(e.target.value); setAviso({ texto: '', error: false }); }} className={`${campo} mt-2`} /></label>
+        <button type="submit" disabled={guardando || valor === String(actual)} className={botonPrincipal}>Guardar</button>
         <span role={aviso.error ? 'alert' : 'status'} className={`text-sm py-3 ${aviso.error ? 'text-rose-700' : 'text-zinc-500'}`}>{aviso.texto}</span>
       </form>
     </section>
@@ -314,7 +316,12 @@ function VerNegocio({ id, ir, fallo }: { id: string; ir: (v: Vista) => void; fal
           <dl className="space-y-2"><Dato nombre="Nombre">{n.dueno || 'Sin registrar'}</Dato><Dato nombre="Usuario para entrar">{n.duenoUsuario}</Dato><Dato nombre="Teléfono">{n.telefono || 'Sin registrar'}</Dato></dl>
           <button type="button" onClick={() => setVentana('editar')} className={`${botonLinea} mt-4`}>Editar datos</button></section>
       </div>
-      <LimiteSandav negocio={n} onListo={cargar} fallo={fallo} />
+      <div className="grid md:grid-cols-2 gap-4 my-4">
+        <Limite titulo="Productos para Sandav" etiqueta="Cuántos productos puede elegir" ruta={`/negocios/${id}/limite-sandav`} actual={n.limiteSandav} maximo={1000} onListo={cargar} fallo={fallo}
+          texto={`Eligió ${n.enSandav} de ${n.limiteSandav}. La versión gratuita permite 3.`} />
+        <Limite titulo="Fotos con IA" etiqueta="Cuántas fotos autorizas en total" ruta={`/negocios/${id}/fotos-ia`} actual={n.limiteFotosIa} maximo={100000} onListo={cargar} fallo={fallo}
+          texto={`Usó ${n.fotosIaUsadas} de ${n.limiteFotosIa}. Para darle más, sube el número.`} />
+      </div>
       <section className="border border-zinc-200 rounded-2xl p-5 my-4"><h2 className="text-lg font-semibold mb-3">Usuarios y contraseñas</h2>
         {n.usuarios.map((u) => (
           <div key={u.id} className="flex flex-wrap items-center justify-between gap-3 py-3 border-t border-zinc-200">

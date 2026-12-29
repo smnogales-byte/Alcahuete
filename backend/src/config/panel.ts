@@ -13,6 +13,7 @@ export interface Negocio {
   creadoEn: Date;
   ultimoUso: Date | null;
   limiteSandav: number;
+  limiteFotosIa: number;
 }
 
 export const basePanel = () => process.env.PANEL_DATABASE || `${baseInicial()}_panel`;
@@ -47,6 +48,10 @@ export async function prepararPanel() {
     `ALTER TABLE negocios DROP COLUMN IF EXISTS codigo`,
     // Cuántos productos puede tener a la vez en la página de Sandav. Tres es la versión gratuita.
     `ALTER TABLE negocios ADD COLUMN IF NOT EXISTS limite_sandav integer NOT NULL DEFAULT 3`,
+    // Cuántas fotos en total puede mejorar con IA. Los negocios que ya existían empiezan con 30 y los nuevos,
+    // con 3, igual que en Sandav.
+    `ALTER TABLE negocios ADD COLUMN IF NOT EXISTS limite_fotos_ia integer NOT NULL DEFAULT 30`,
+    `ALTER TABLE negocios ALTER COLUMN limite_fotos_ia SET DEFAULT 3`,
     `CREATE TABLE IF NOT EXISTS super_admins (
       id text PRIMARY KEY, username text NOT NULL UNIQUE, nombre text NOT NULL, password text NOT NULL,
       debe_cambiar_clave boolean NOT NULL DEFAULT true, sesion_version integer NOT NULL DEFAULT 0)`,

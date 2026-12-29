@@ -44,6 +44,8 @@ router.post("/negocios/:id/estado", responder(async (req) => {
 }));
 router.post("/negocios/:id/limite-sandav", responder((req) =>
   negocioService.cambiarLimiteSandav(req.params.id, req.body.limite, quien(req))));
+router.post("/negocios/:id/fotos-ia", responder((req) =>
+  negocioService.autorizarFotosIa(req.params.id, req.body.limite, quien(req))));
 router.post("/negocios/:id/usuarios/:userId/clave", responder((req) =>
   negocioService.cambiarClave(req.params.id, req.params.userId, req.body.clave, quien(req))));
 
