@@ -242,7 +242,7 @@ export default function VentasDashboard() {
      if (stock <= 0) return { ok: false, mensaje: 'Agotado en esta bodega', detalle: nombre };
      if (cantidad > stock) return { ok: false, mensaje: `Solo hay ${stock} y ya están en la factura`, detalle: nombre };
      addToCart(product, variant, 1, true);
-     return { ok: true, mensaje: nombre, detalle: `${cantidad} en la factura · $${variant.precioVenta.toFixed(2)} cada uno` };
+     return { ok: true, mensaje: nombre, detalle: variant.precioVenta > 0 ? `$${variant.precioVenta.toFixed(2)} cada uno` : 'Sin precio de venta' };
   };
 
   const updateCartQty = (variantId: string, d: number) => {
@@ -761,7 +761,8 @@ export default function VentasDashboard() {
                   </div>
                 );
 
-  const cameraPanel = cameraModalOpen && <EscanerCamara alLeer={handleScan} onClose={() => setCameraModalOpen(false)} />;
+  const cameraPanel = cameraModalOpen && <EscanerCamara alLeer={handleScan} onClose={() => setCameraModalOpen(false)}
+    lista={cart} changeQty={updateCartQty} removeItem={(id) => setCart(prev => prev.filter(c => c.variantId !== id))} />;
 
   // Una sola pantalla para los dos tamaños: girar el celular no debe borrar lo que se está escribiendo.
   if (activeTab === 'catalogos') return <Catalogos products={products} imagesOf={(v) => parseImages(v.imagenUrl)} soloVer={soloVer} />;
