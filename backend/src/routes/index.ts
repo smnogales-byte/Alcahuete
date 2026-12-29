@@ -24,6 +24,7 @@ import { settingsController } from "../controllers/settings.controller";
 import { solicitudesController } from "../controllers/solicitudes.controller";
 import { usersController } from "../controllers/users.controller";
 import { variantsController } from "../controllers/variants.controller";
+import { codigosFabricaController } from "../controllers/codigosFabrica.controller";
 import { alAprobar, authMiddleware, requireRole, volverAlNegocio } from "../middleware/auth";
 
 import { notificationsController } from "../controllers/notifications.controller";
@@ -164,6 +165,9 @@ router.post("/debts/:debtId/pay", authMiddleware, requireRole("contabilidad"), d
 router.post("/debts/payments/:paymentId/cancel", authMiddleware, requireRole("contabilidad"), debtPaymentsController.cancelPayment);
 
 // ── Variantes ───────────────────────────────────────────────
+router.post("/codigos-fabrica/revisar", authMiddleware, requireRole("bodega"), codigosFabricaController.revisar);
+router.post("/variants/:id/codigos-fabrica", authMiddleware, requireRole("bodega"), codigosFabricaController.agregar);
+router.post("/variants/:id/codigos-fabrica/quitar", authMiddleware, requireRole("bodega"), codigosFabricaController.quitar);
 router.post("/variants", authMiddleware, requireRole("bodega"), variantsController.create);
 router.patch("/variants", authMiddleware, requireRole("admin"), variantsController.update);
 router.delete("/variants/:id", authMiddleware, requireRole("admin"), variantsController.remove);

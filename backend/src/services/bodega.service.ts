@@ -69,11 +69,14 @@ export const bodegaService = {
     return prisma.bodega.delete({ where: { id } });
   },
 
-  async listByBodega(bodegaId: string) {
+  /** Con `agotados` incluye lo que ya se vendió todo en esta bodega, para poder ingresar el lote nuevo. */
+  async listByBodega(bodegaId: string, agotados = false) {
     const allProducts = await prisma.product.findMany({
       include: {
+        attributes: { orderBy: { orden: "asc" } },
         variants: {
           include: {
+            codigosFabrica: { select: { codigo: true } },
             bodegaStocks: {
               include: {
                 bodega: { select: { id: true, nombre: true } },
@@ -90,7 +93,7 @@ export const bodegaService = {
         ...p,
         variants: p.variants.filter((v) => {
           const bs = v.bodegaStocks.find((s) => s.bodegaId === bodegaId);
-          return bs && bs.stock > 0;
+          return bs && (agotados || bs.stock > 0);
         }),
       }))
       .filter((p) => p.variants.length > 0);

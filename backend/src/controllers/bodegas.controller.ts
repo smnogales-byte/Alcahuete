@@ -57,7 +57,7 @@ export const bodegasController = {
       if (!bodegaId) {
         return res.status(400).json({ error: "bodegaId requerido" });
       }
-      res.json(await bodegaService.listByBodega(bodegaId));
+      res.json(await bodegaService.listByBodega(bodegaId, req.query.agotados === "1"));
     } catch (e: any) {
       res.status(500).json({ error: e.message });
     }

@@ -1,6 +1,6 @@
 {
   "name": "sandav-backend",
-  "version": "13.5.0",
+  "version": "13.6.0",
   "private": true,
   "description": "API REST - Lógica de negocio Alcahuete (controllers, models, routes, services)",
   "prisma": {

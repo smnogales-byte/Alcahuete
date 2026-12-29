@@ -23,6 +23,8 @@ export interface Variant {
   stockMinimo: number;
   productId: string;
   bodegaStocks?: BodegaStock[];
+  /** Códigos de barras que el producto ya trae de fábrica. */
+  codigosFabrica?: { codigo: string }[];
 }
 
 export interface Bodega {
