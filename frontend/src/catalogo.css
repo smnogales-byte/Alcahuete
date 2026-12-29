@@ -51,6 +51,19 @@
 .h-colores .pocos .muestra { height: 36cqw; }
 .h-colores .letra { display: block; font-style: italic; font-size: 3.6cqw; margin-top: 1.4cqw; text-align: center; overflow-wrap: anywhere; }
 
+.h-colores .tallas { display: block; text-align: center; font-size: 2.2cqw; }
+.h-colores.con-foto .muestra { height: 24cqw; background: #fff; }
+.h-colores.con-foto .muestra img { object-fit: contain; }
+.h-colores.con-foto ul:not(.pocos) { gap: 3cqw 8cqw; margin-top: 6cqw; }
+.h-colores.con-foto .pocos .muestra { height: 38cqw; }
+
+/* Todas las fotos en una hoja: las filas se reparten el alto. */
+.h-galeria ul { list-style: none; margin: 5cqw 0 0; padding: 0; height: 103cqw; display: grid; gap: 2cqw; }
+.h-galeria li { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.h-galeria .muestra { flex: 1; min-height: 0; background: #fff; overflow: hidden; }
+.h-galeria .muestra img { object-fit: contain; }
+.h-galeria .letra { font-style: italic; font-size: 2.8cqw; line-height: 1.3; margin-top: 1cqw; text-align: center; overflow-wrap: anywhere; }
+
 .h-pagos section { margin-top: 5cqw; background: var(--suave); padding: 3cqw 5cqw 3.4cqw; }
 .h-pagos section:nth-of-type(odd) { background: var(--oscuro); color: var(--sobre); }
 .h-pagos h4 { font-size: 3cqw !important; font-weight: 600 !important; line-height: 1.4 !important; margin: 0 0 1cqw; color: inherit !important; }
@@ -79,7 +92,7 @@
 [data-estilo=moderno] .h-detalles .f2 { right: 8cqw; top: 75cqw; width: 40cqw; height: 27cqw; }
 [data-estilo=moderno] .h-detalles .f3 { right: 8cqw; top: 106cqw; width: 40cqw; height: 27cqw; }
 [data-estilo=moderno] .h-lista h3::after { border-top: 1.2cqw solid var(--oscuro); }
-[data-estilo=moderno] .h-pagos section { border-radius: 3cqw; }
+[data-estilo=moderno] :is(.h-pagos section, .h-galeria .muestra) { border-radius: 3cqw; }
 [data-estilo=moderno] .h-redes { background: var(--trama), var(--banda); }
 [data-estilo=moderno] .h-redes .marco { border-radius: 5cqw; }
 
@@ -104,6 +117,9 @@
 [data-estilo=elegante] .h-lista h3::after { margin-inline: auto; }
 [data-estilo=elegante] .h-colores .muestra { width: 24cqw; height: 24cqw; margin: 0 auto; border-radius: 50%; }
 [data-estilo=elegante] .h-colores ul:not(.pocos) { gap: 2.5cqw 8cqw; margin-top: 6cqw; }
+[data-estilo=elegante] .h-colores.con-foto .muestra img { object-fit: cover; }
+[data-estilo=elegante] .h-colores.con-foto ul:not(.pocos) { gap: 2cqw 8cqw; margin-top: 4cqw; }
+[data-estilo=elegante] .h-colores.con-foto ul:not(.pocos) .muestra { width: 22cqw; height: 22cqw; }
 [data-estilo=elegante] .h-colores .pocos .muestra { width: 38cqw; height: 38cqw; }
 [data-estilo=elegante] .h-redes { background: var(--trama), var(--banda); }
 

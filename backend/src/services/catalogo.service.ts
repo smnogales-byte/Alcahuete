@@ -8,7 +8,9 @@ import { borrarFotos, guardarFoto, RUTA_FOTOS } from "./publicacion.service";
 /** Medidas en centímetros, una fila por talla. null: no se midió. */
 interface Medidas { nombres: string[]; filas: { talla: string; valores: (number | null)[] }[] }
 
-const MAXIMO_FOTOS = 8;
+interface FotoDeColor { direccion: string; color: string }
+
+const MAXIMO_FOTOS = 40;
 const falla = (mensaje: string, status = 400) => Object.assign(new Error(mensaje), { status });
 const texto = (valor: unknown, largo: number) => (typeof valor === "string" ? valor.trim().slice(0, largo) : "");
 const lista = (valor: unknown): any[] => (Array.isArray(valor) ? valor : []);
@@ -40,27 +42,44 @@ function leerMedidas(valor: any): Medidas {
   return { nombres, filas };
 }
 
+const normal = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
+const colorDe = ({ color, attributes }: { color: string | null; attributes: unknown }) =>
+  texto(color, 40) || texto(Object.entries((attributes ?? {}) as Record<string, unknown>).find(([dato]) => normal(dato) === "color")?.[1], 40);
+
+/** Los primeros catálogos guardaban solo la dirección. */
+const leerFoto = (foto: any): FotoDeColor => (typeof foto === "string" ? { direccion: foto, color: "" } : { direccion: String(foto?.direccion ?? ""), color: texto(foto?.color, 40) });
+
 /** Los nombres los define la pantalla (DisenoCatalogo.ts); si uno ya no existe, ella usa el inicial. */
 const leerDiseno = (valor: any) => Object.fromEntries(
-  ["estilo", "fondo", "trama"].map((clave) => [clave, valor?.[clave]]).filter(([, nombre]) => /^[a-z]{1,20}$/.test(String(nombre ?? "")))
+  ["estilo", "fondo", "trama", "modo"].map((clave) => [clave, valor?.[clave]]).filter(([, nombre]) => /^[a-z]{1,20}$/.test(String(nombre ?? "")))
 );
 
 const buscar = async (productId: string) => {
   const producto = await prisma.product.findUnique({
     where: { id: productId },
-    include: { catalogo: true, publicacion: true, variants: { select: { imagenUrl: true } } },
+    include: { catalogo: true, publicacion: true, variants: { select: { imagenUrl: true, color: true, attributes: true }, orderBy: { sku: "asc" } } },
   });
   if (!producto) throw falla("Producto no encontrado", 404);
   const publicadas = lista(producto.publicacion?.fotos) as { direccion: string; original?: string }[];
-  const deVariantes = producto.variants.flatMap((v) => fotosDeVariante(v.imagenUrl));
-  // Primero las que publicó el administrador: pueden estar mejoradas con IA.
-  const disponibles = [...new Set([...publicadas.map((f) => f.direccion), ...deVariantes])];
-  return { producto, publicadas, disponibles, guardadas: lista(producto.catalogo?.fotos) as string[] };
+  // Una foto repetida en varias tallas sale una vez. Si la comparten varios colores, no es de ninguno.
+  const colores = new Map<string, Set<string>>();
+  for (const v of producto.variants) {
+    for (const foto of fotosDeVariante(v.imagenUrl)) colores.set(foto, (colores.get(foto) ?? new Set()).add(colorDe(v)));
+  }
+  // Las que publicó el administrador van al final: suelen ser las mismas, mejoradas con IA.
+  for (const { direccion } of publicadas) if (!colores.has(direccion)) colores.set(direccion, new Set());
+  const delProducto: FotoDeColor[] = [...colores].map(([direccion, suyos]) => {
+    const nombres = [...suyos].filter(Boolean);
+    return { direccion, color: new Set(nombres.map(normal)).size === 1 ? nombres[0] : "" };
+  });
+  const guardadas = lista(producto.catalogo?.fotos).map(leerFoto)
+    .map((f) => ({ ...f, color: f.color || delProducto.find((d) => d.direccion === f.direccion)?.color || "" }));
+  return { producto, publicadas, delProducto, disponibles: [...colores.keys()], guardadas };
 };
 
 export const catalogoService = {
   async ver(productId: string) {
-    const [{ producto, disponibles, guardadas }, negocio, ajustes, ia] = await Promise.all([
+    const [{ producto, delProducto, guardadas }, negocio, ajustes, ia] = await Promise.all([
       buscar(productId),
       negocioService.exigir(negocioActual().negocioId),
       prisma.setting.findMany({ where: { key: { startsWith: "catalogo_" } } }),
@@ -70,7 +89,7 @@ export const catalogoService = {
       negocio: negocio.nombre,
       datos: Object.fromEntries(ajustes.map((a) => [a.key.replace("catalogo_", ""), a.value.trim()])),
       ia,
-      disponibles,
+      delProducto,
       guardado: !!producto.catalogo,
       descripcion: producto.catalogo?.descripcion ?? "",
       medidas: (producto.catalogo?.medidas ?? { nombres: [], filas: [] }) as unknown as Medidas,
@@ -84,31 +103,31 @@ export const catalogoService = {
     if (!(await prisma.product.findUnique({ where: { id: productId }, select: { id: true } }))) throw falla("Producto no encontrado", 404);
   },
 
-  /** `fotos` lleva direcciones que ya son de este producto, o "nueva:0" para la primera que llega en este envío. */
+  /** `fotos` lleva su color y direcciones que ya son de este producto, o "nueva:0" para la primera que llega en este envío. */
   async guardar(productId: string, cuerpo: string, nuevas: Buffer[], user: AuthPayload) {
     let datos: any;
     try { datos = JSON.parse(cuerpo); } catch { throw falla("No se pudieron leer los datos del catálogo."); }
     const medidas = leerMedidas(datos?.medidas);
     const descripcion = texto(datos?.descripcion, 200);
-    const pedidas = lista(datos?.fotos);
+    const pedidas = lista(datos?.fotos).map(leerFoto);
     if (pedidas.length === 0) throw falla("Agrega al menos una foto.");
     if (pedidas.length > MAXIMO_FOTOS) throw falla(`El catálogo lleva hasta ${MAXIMO_FOTOS} fotos.`);
 
     const { producto, publicadas, disponibles, guardadas } = await buscar(productId);
-    const permitidas = new Set([...disponibles, ...guardadas]);
-    const esNueva = (foto: unknown) => /^nueva:\d$/.test(String(foto)) && !!nuevas[Number(String(foto).slice(6))];
-    if (!pedidas.every((foto) => permitidas.has(foto) || esNueva(foto))) throw falla("Una de las fotos no es de este producto.");
+    const permitidas = new Set([...disponibles, ...guardadas.map((f) => f.direccion)]);
+    const esNueva = (foto: string) => /^nueva:\d{1,2}$/.test(foto) && !!nuevas[Number(foto.slice(6))];
+    if (!pedidas.every(({ direccion }) => permitidas.has(direccion) || esNueva(direccion))) throw falla("Una de las fotos no es de este producto.");
 
     const escritas: string[] = [];
     try {
-      const fotos: string[] = [];
+      const fotos: FotoDeColor[] = [];
       for (const foto of pedidas) {
-        if (!esNueva(foto)) { fotos.push(foto); continue; }
-        const direccion = await guardarFoto(nuevas[Number(foto.slice(6))]);
+        if (!esNueva(foto.direccion)) { fotos.push(foto); continue; }
+        const direccion = await guardarFoto(nuevas[Number(foto.direccion.slice(6))]);
         escritas.push(direccion);
-        fotos.push(direccion);
+        fotos.push({ direccion, color: foto.color });
       }
-      const cambios = { descripcion, medidas: medidas as any, diseno: leerDiseno(datos?.diseno), fotos, hechoPor: user.username };
+      const cambios = { descripcion, medidas: medidas as any, diseno: leerDiseno(datos?.diseno), fotos: fotos as any, hechoPor: user.username };
       await prisma.$transaction([
         prisma.catalogo.upsert({ where: { productId }, create: { productId, ...cambios }, update: cambios }),
         prisma.auditLog.create({
@@ -119,8 +138,8 @@ export const catalogoService = {
         }),
       ]);
       // Las que ya no usa nadie se borran. Las publicadas en Sandav se conservan.
-      const enUso = new Set([...fotos, ...disponibles, ...publicadas.flatMap((f) => (f.original ? [f.original] : []))]);
-      await borrarFotos(guardadas.filter((f) => f.startsWith(RUTA_FOTOS) && !enUso.has(f)));
+      const enUso = new Set([...fotos.map((f) => f.direccion), ...disponibles, ...publicadas.flatMap((f) => (f.original ? [f.original] : []))]);
+      await borrarFotos(guardadas.map((f) => f.direccion).filter((f) => f.startsWith(RUTA_FOTOS) && !enUso.has(f)));
     } catch (e) {
       await borrarFotos(escritas);
       throw e;

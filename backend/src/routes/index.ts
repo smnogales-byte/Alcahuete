@@ -18,7 +18,7 @@ import {
 } from "../controllers/payments.controller";
 import { catalogoService } from "../services/catalogo.service";
 import { publicacionService } from "../services/publicacion.service";
-import { mejorarFotoCon, publicacionesController, recibirFotos, recibirFotosCatalogo, recibirUnaFoto, verFoto } from "../controllers/publicaciones.controller";
+import { mejorarFotoCon, publicacionesController, recibirFotos, recibirFotosCatalogo, recibirFotosVariante, recibirUnaFoto, subirFotosVariante, verFoto } from "../controllers/publicaciones.controller";
 import { catalogosController } from "../controllers/catalogos.controller";
 import { settingsController } from "../controllers/settings.controller";
 import { solicitudesController } from "../controllers/solicitudes.controller";
@@ -163,6 +163,7 @@ router.post("/debts/:debtId/pay", authMiddleware, requireRole("contabilidad"), d
 router.post("/debts/payments/:paymentId/cancel", authMiddleware, requireRole("contabilidad"), debtPaymentsController.cancelPayment);
 
 // ── Variantes ───────────────────────────────────────────────
+router.post("/variants/fotos", authMiddleware, requireRole("bodega"), recibirFotosVariante, volverAlNegocio, subirFotosVariante);
 router.post("/variants", authMiddleware, requireRole("bodega"), variantsController.create);
 router.patch("/variants", authMiddleware, requireRole("admin"), variantsController.update);
 router.delete("/variants/:id", authMiddleware, requireRole("admin"), variantsController.remove);

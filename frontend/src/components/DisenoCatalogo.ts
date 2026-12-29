@@ -1,10 +1,13 @@
 import type { CSSProperties } from 'react';
 
 /** Cómo se ve el catálogo. Los nombres de las claves se guardan: no cambiarlos. Los estilos están en catalogo.css. */
-export interface Diseno { estilo: string; fondo: string; trama: string }
+export interface Diseno { estilo: string; fondo: string; trama: string; modo: string }
 
 export const ESTILOS = { clasico: 'Clásico', moderno: 'Moderno', elegante: 'Elegante', impacto: 'Impacto' } as const;
 export const TRAMAS = { liso: 'Liso', lineas: 'Líneas', puntos: 'Puntos' } as const;
+
+/** Qué fotos salen. */
+export const MODOS = { todas: 'Todas las fotos', principales: 'Tres principales y los colores' } as const;
 
 /** tinta: textos · papel: hoja · banda y oscuro: bloques · sobre: texto encima de oscuro · suave: filas */
 interface Colores { tinta: string; papel: string; banda: string; oscuro: string; sobre: string; suave: string }
@@ -38,6 +41,7 @@ export const completar = (d: Partial<Diseno> = {}): Diseno => ({
   estilo: d.estilo && d.estilo in ESTILOS ? d.estilo : 'clasico',
   fondo: d.fondo || 'gris',
   trama: d.trama && d.trama in TRAMAS ? d.trama : 'liso',
+  modo: d.modo && d.modo in MODOS ? d.modo : 'principales',
 });
 
 export function variablesDe({ fondo, trama }: Diseno, tono?: string): CSSProperties {

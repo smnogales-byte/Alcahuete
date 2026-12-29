@@ -5,6 +5,7 @@ import { variablesDe, type Diseno } from './DisenoCatalogo';
 import '@/catalogo.css';
 
 export interface Medidas { nombres: string[]; filas: { talla: string; valores: (number | null)[] }[] }
+export interface FotoDeColor { src: string; color: string }
 export interface ContenidoCatalogo {
   producto: Product;
   negocio: string;
@@ -12,11 +13,17 @@ export interface ContenidoCatalogo {
   datos: Record<string, string>;
   descripcion: string;
   medidas: Medidas;
-  fotos: string[];
+  /** Las tres primeras son las principales. */
+  fotos: FotoDeColor[];
+  /** Ver MODOS en DisenoCatalogo.ts */
+  modo: string;
 }
 
-const normal = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
-const valoresDe = (producto: Product, dato: string) => [...new Set(producto.variants.map((v) => datoDe(v, dato)).filter(Boolean))];
+export const normal = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+export const valoresDe = (producto: Product, dato: string) => [
+  // "Verde" y "verde" son el mismo.
+  ...new Map(producto.variants.map((v) => datoDe(v, dato)).filter(Boolean).reverse().map((valor) => [normal(valor), valor])).values(),
+].reverse();
 
 /* ── Medidas ─────────────────────────────────────────────── */
 
@@ -93,7 +100,13 @@ export const tonoDe = (producto: Product) => valoresDe(producto, 'Color').flatMa
 
 const REDES = [['facebook', 'Facebook'], ['instagram', 'Instagram'], ['tiktok', 'TikTok'], ['whatsapp', 'WhatsApp']] as const;
 const PAGOS = [['transporte', 'Envíos'], ['pago', 'Datos para transferencia'], ['ruc', 'RUC'], ['consejos', 'Antes de pagar']] as const;
-const COLORES_POR_HOJA = 8;
+const FOTOS_POR_HOJA = 12;
+
+/** Partes parejas: 13 fotos salen en hojas de 7 y 6, no de 12 y 1. */
+function enPartes<T>(todo: T[], maximo: number): T[][] {
+  const cada = Math.ceil(todo.length / Math.max(1, Math.ceil(todo.length / maximo)));
+  return Array.from({ length: Math.ceil(todo.length / (cada || 1)) }, (_, i) => todo.slice(i * cada, (i + 1) * cada));
+}
 
 const RENGLONES_POR_HOJA = 27;
 /** Cuántos renglones ocupa un texto en la página de pagos, por lo alto. */
@@ -114,9 +127,12 @@ function enHojas<T>(partes: readonly T[], alto: (parte: T) => number): T[][] {
 export interface Hoja { id: string; nombre: string; clase: string; cuerpo: ReactNode }
 
 /** Las páginas que se pueden armar con lo registrado. Lo que falta no se inventa: su página no sale. */
-export function hojasDe({ producto, negocio, datos, descripcion, medidas, fotos }: ContenidoCatalogo): Hoja[] {
-  if (fotos.length === 0) return [];
+export function hojasDe({ producto, negocio, datos, descripcion, medidas, fotos: conColor, modo }: ContenidoCatalogo): Hoja[] {
+  if (conColor.length === 0) return [];
+  const fotos = conColor.map((f) => f.src);
   const foto = (i: number) => fotos[i % fotos.length];
+  const colores = valoresDe(producto, 'Color');
+  const fotoDeColor = (color: string) => conColor.find((f) => normal(f.color) === normal(color))?.src;
   const marca = datos.marca || negocio;
   const { nombre } = producto;
   // La palabra más larga debe caber en el marco del título.
@@ -162,14 +178,37 @@ export function hojasDe({ producto, negocio, datos, descripcion, medidas, fotos 
     </table>
   </>);
 
-  const colores = valoresDe(producto, 'Color');
-  for (let i = 0; i < colores.length; i += COLORES_POR_HOJA) agregar(`colores-${i}`, 'Colores', 'h-lista h-colores', <>
+  if (modo === 'todas') {
+    const orden = colores.map(normal);
+    const puesto = (f: FotoDeColor) => { const i = orden.indexOf(normal(f.color)); return i < 0 ? orden.length : i; };
+    enPartes([...conColor].sort((a, b) => puesto(a) - puesto(b)), FOTOS_POR_HOJA).forEach((parte, i) => {
+      const columnas = parte.length === 1 ? 1 : parte.length <= 4 ? 2 : 3;
+      agregar(`galeria-${i}`, 'Todas las fotos', 'h-lista h-galeria', <>
+        <h3>{colores.length > 1 ? 'Modelos y colores' : 'Fotos'}</h3>
+        <ul style={{ gridTemplateColumns: `repeat(${columnas}, 1fr)`, gridTemplateRows: `repeat(${Math.ceil(parte.length / columnas)}, minmax(0, 1fr))` }}>
+          {parte.map((f) => <li key={f.src}><span className="muestra"><img src={f.src} alt="" /></span>{f.color && <span className="letra">{f.color}</span>}</li>)}
+        </ul>
+      </>);
+    });
+  }
+
+  // Con todas las fotos ya se ve cada color: la página solo hace falta si alguno no tiene foto.
+  const conFoto = colores.some(fotoDeColor);
+  if (modo !== 'todas' || !colores.every(fotoDeColor)) enPartes(colores, conFoto ? 6 : 8).forEach((parte, i) => agregar(`colores-${i}`, 'Colores', `h-lista h-colores${conFoto ? ' con-foto' : ''}`, <>
     <h3>{colores.length === 1 ? 'Color' : 'Colores'}</h3>
-    <ul className={colores.length <= 2 ? 'pocos' : undefined}>{colores.slice(i, i + COLORES_POR_HOJA).map((color) => {
+    <ul className={colores.length <= 2 ? 'pocos' : undefined}>{parte.map((color) => {
+      const suya = fotoDeColor(color);
       const tonos = tonosDe(color);
-      return <li key={color}><span className="muestra" style={tonos.length > 0 ? { background: franjas(tonos) } : undefined}>{tonos.length === 0 && <img src={foto(0)} alt="" />}</span><span className="letra">{color}</span></li>;
+      const tallas = ordenarTallas([...new Set(producto.variants.filter((v) => normal(datoDe(v, 'Color')) === normal(color)).map((v) => datoDe(v, 'Talla')).filter(Boolean))]);
+      return (
+        <li key={color}>
+          <span className="muestra" style={!suya && tonos.length > 0 ? { background: franjas(tonos) } : undefined}>{suya ? <img src={suya} alt="" /> : tonos.length === 0 && <img src={foto(0)} alt="" />}</span>
+          <span className="letra">{color}</span>
+          {tallas.length > 0 && <span className="tallas">{tallas.length === 1 ? 'Talla' : 'Tallas'} {tallas.join(', ')}</span>}
+        </li>
+      );
     })}</ul>
-  </>);
+  </>));
 
   enHojas(PAGOS.filter(([clave]) => datos[clave]), ([clave]) => 4 + renglones(datos[clave])).forEach((pagos, i) => agregar(`pagos-${i}`, 'Evita estafas', 'h-lista h-pagos', <>
     <h3>Evita estafas</h3>
