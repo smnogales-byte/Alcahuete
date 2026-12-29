@@ -4,11 +4,11 @@ import path from "path";
 import { mejoraFotosService } from "../services/mejoraFotos.service";
 import { CARPETA_FOTOS, extensionDe, publicacionService, Vista, VISTAS } from "../services/publicacion.service";
 
-const responder = (tarea: (req: Request) => Promise<unknown>) => async (req: Request, res: Response) => {
+export const responder = (tarea: (req: Request) => Promise<unknown>) => async (req: Request, res: Response) => {
   try {
     res.json(await tarea(req));
   } catch (e: any) {
-    if (!e.status) console.error("Error al publicar en Sandav:", e);
+    if (!e.status) console.error(`Error en ${req.method} ${req.path}:`, e);
     res.status(e.status || 500).json({ error: e.status ? e.message : "No se pudo completar. Vuelve a intentarlo." });
   }
 };
@@ -53,6 +53,7 @@ const recibir = (leer: RequestHandler): RequestHandler => (req, res, next) =>
   });
 
 export const recibirFotos = recibir(subida.fields(Object.keys(VISTAS).flatMap((v) => [v, `${v}_mejorada`]).map((name) => ({ name, maxCount: 1 }))));
+export const recibirFotosCatalogo = recibir(subida.array("nuevas", 8));
 export const recibirUnaFoto = recibir(subida.single("foto"));
 
 export function verFoto(req: Request, res: Response) {

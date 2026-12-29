@@ -8,6 +8,7 @@ import { Client, Product, Variant } from '@/lib/types';
 import { BrowserMultiFormatReader } from '@zxing/library';
 import { describirVariante } from '@/lib/variantes';
 import { useIsMobile } from '@/lib/useIsMobile';
+import Catalogos from '@/components/Catalogos';
 import VentasEscritorio from '@/components/VentasEscritorio';
 import VentasMovil from '@/components/VentasMovil';
 
@@ -822,6 +823,9 @@ export default function VentasDashboard() {
                </div>
              </div>
            );
+
+  // Una sola pantalla para los dos tamaños: girar el celular no debe borrar lo que se está escribiendo.
+  if (activeTab === 'catalogos') return <Catalogos products={products} imagesOf={(v) => parseImages(v.imagenUrl)} soloVer={soloVer} />;
 
   const Pantalla = isMobile ? VentasMovil : VentasEscritorio;
   return (

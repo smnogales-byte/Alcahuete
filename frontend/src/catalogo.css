@@ -1,0 +1,71 @@
+/* Páginas del catálogo: hoja A4. Todo se mide en cqw (1cqw = 1% del ancho de la hoja), así se ve igual en pantalla y en papel. */
+.hoja { container-type: inline-size; aspect-ratio: 210 / 297; width: 100%; background: #fff; color: #111; overflow: hidden; position: relative; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+.hoja * { box-sizing: border-box; }
+.hoja > div { position: absolute; inset: 0; font-family: 'Inter', Arial, sans-serif; font-size: 2.3cqw; line-height: 1.5; }
+.hoja img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.hoja h3, .hoja .letra { font-family: 'Playfair Display', Didot, Georgia, serif !important; font-weight: 400 !important; letter-spacing: 0; margin: 0; text-transform: none; }
+.hoja h3 { font-size: 6.6cqw !important; line-height: 1.15 !important; color: inherit !important; }
+.hoja p { margin: 0; }
+.hoja .marco { position: absolute; background: #fff; padding: 2.2cqw; }
+.hoja .gris { position: absolute; background: #bfbfbf; }
+
+.h-portada { background: linear-gradient(90deg, #111 50%, #bfbfbf 50%); }
+.h-portada .marco { left: 12cqw; right: 12cqw; top: 14cqw; height: 100cqw; }
+.h-portada .marca { position: absolute; right: 12cqw; left: 12cqw; bottom: 9cqw; text-align: right; font-style: italic; font-size: 7cqw; line-height: 1.1; color: #111; }
+.h-portada .marca span { display: inline-block; background: #bfbfbf; padding-left: 3cqw; max-width: 38cqw; overflow-wrap: anywhere; }
+
+/* De cerca, para que se vea la tela. Fondo propio: hay fotos sin fondo. */
+.h-titulo { background: #6b6b6b; }
+.h-titulo > img { position: absolute; inset: 0; transform: scale(2.4); filter: brightness(.55); }
+.h-titulo .cuadro { position: absolute; left: 14cqw; right: 14cqw; top: 34.7cqw; height: 72cqw; border: .5cqw solid #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4cqw; text-align: center; padding: 6cqw; color: #fff; }
+.h-titulo .cuadro h3 { font-size: var(--letra, 9cqw) !important; text-transform: uppercase; letter-spacing: .06em; overflow-wrap: anywhere; }
+.h-titulo .cuadro p { font-size: 2.8cqw; color: #fff; }
+
+.h-detalles .a { left: 0; top: 0; width: 38cqw; height: 58cqw; }
+.h-detalles .b { right: 0; bottom: 0; width: 46cqw; height: 40cqw; }
+.h-detalles .foto { position: absolute; background: #fff; }
+.h-detalles .f1 { left: 8cqw; top: 9cqw; width: 50cqw; height: 62cqw; }
+.h-detalles .f2 { right: 7cqw; top: 21cqw; width: 31cqw; height: 38cqw; }
+.h-detalles .f3 { right: 7cqw; top: 75cqw; width: 42cqw; height: 52cqw; }
+.h-detalles .texto { position: absolute; left: 8cqw; top: 77cqw; width: 39cqw; display: grid; gap: 3cqw; }
+.h-detalles dl { margin: 0; display: grid; gap: 1.2cqw; }
+.h-detalles dl div { border-top: .2cqw solid #111; padding-top: 1.2cqw; }
+.h-detalles dt { color: #555; font-size: 2cqw; }
+.h-detalles dd { margin: 0; overflow-wrap: anywhere; }
+
+.h-lista { padding: 12cqw 11cqw; }
+.h-lista h3::after { content: ''; display: block; width: 14cqw; border-top: .3cqw solid #111; margin-top: 3cqw; }
+.h-medidas svg { display: block; height: 62cqw; margin: 5cqw auto 4cqw; }
+.h-medidas table { width: 100%; border-collapse: collapse; font-size: 2.5cqw; }
+.h-medidas caption { text-align: left; padding-bottom: 1.6cqw; color: #555; }
+.h-medidas th, .h-medidas td { padding: 1.5cqw 2cqw; text-align: center; font-weight: 400; text-transform: none; letter-spacing: 0; color: #111; }
+.h-medidas thead th { background: #bfbfbf; font-weight: 600; border-bottom: .3cqw solid #111; }
+.h-medidas tbody tr:nth-child(even) { background: #efefef; }
+.h-medidas tbody th { font-weight: 600; }
+
+.h-colores ul { list-style: none; margin: 9cqw 0 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6cqw 8cqw; }
+.h-colores .muestra { display: block; height: 19cqw; border-radius: 4cqw; border: .15cqw solid #ccc; overflow: hidden; }
+.h-colores .pocos { grid-template-columns: 1fr; }
+.h-colores .pocos .muestra { height: 36cqw; }
+.h-colores .letra { display: block; font-style: italic; font-size: 3.6cqw; margin-top: 1.4cqw; text-align: center; overflow-wrap: anywhere; }
+
+.h-pagos section { margin-top: 5cqw; background: #efefef; padding: 3cqw 5cqw 3.4cqw; }
+.h-pagos section:nth-of-type(odd) { background: #111; color: #fff; }
+.h-pagos h4 { font-size: 3cqw !important; font-weight: 600 !important; line-height: 1.4 !important; margin: 0 0 1cqw; color: inherit !important; }
+.h-pagos p { white-space: pre-line; overflow-wrap: anywhere; font-size: 2.7cqw; color: inherit; }
+
+.h-redes { background: linear-gradient(90deg, #111 50%, #bfbfbf 50%); }
+.h-redes .marco { left: 14cqw; right: 14cqw; top: 26cqw; bottom: 26cqw; padding: 10cqw; display: flex; flex-direction: column; justify-content: center; gap: 6cqw; text-align: center; }
+.h-redes b { display: block; font-size: 2.3cqw; font-weight: 400; color: #555; }
+.h-redes .letra { font-size: 4.6cqw; font-style: italic; overflow-wrap: anywhere; line-height: 1.2; }
+
+/* Copia que solo existe para el papel. */
+.catalogo-papel { display: none; }
+@media print {
+  @page { size: A4 portrait; margin: 0; }
+  html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; height: auto !important; overflow: visible !important; }
+  body:has(> .catalogo-papel) > :not(.catalogo-papel) { display: none !important; }
+  .catalogo-papel { display: block; }
+  .catalogo-papel .hoja { width: 210mm; height: 296.9mm; aspect-ratio: auto; break-after: page; break-inside: avoid; }
+  .catalogo-papel .hoja:last-child { break-after: auto; }
+}

@@ -71,8 +71,8 @@ La carpeta tiene `entorno` (Python 3.12 con `mflux==0.25.0`) y `modelo` (`Runpod
 - `MEJORAS_POR_DIA` (30) es el tope diario de fotos por negocio. Cada intento queda en la auditoría.
 - Si se publica la mejorada, la real se guarda en `original`, dentro de `fotos`. El asistente usa `direccion`.
 
-**Pendiente en Sandav:** su flujo trae todos los productos de cada tienda vinculada. Debe usar esta consulta
-y estas fotos, y hay que vincular cada negocio en su panel.
+**En Sandav:** el flujo `1. Traer productos` usa esta consulta y estas fotos cuando la base del negocio tiene la tabla.
+Si no la tiene, trae todos, como antes de la versión 13.4.0. Cada negocio se vincula en el panel de Sandav.
 
 ## Archivos
 

@@ -41,6 +41,13 @@ export const datoDe = (v: Variant, nombre: string) =>
 export const varianteCoincide = (v: Variant, busqueda: string) =>
   v.sku.toLowerCase().includes(busqueda) || datosDeVariante(v).some((d) => d.valor.toLowerCase().includes(busqueda));
 
+const TALLAS = ['xxs', 'xs', 's', 'm', 'l', 'xl', 'xxl', 'xxxl'];
+/** De menor a mayor: S, M, L o 36, 37, 38. */
+export const ordenarTallas = (tallas: string[]) => [...tallas].sort((a, b) => {
+  const [i, j] = [TALLAS.indexOf(normal(a)), TALLAS.indexOf(normal(b))];
+  return i >= 0 && j >= 0 ? i - j : a.localeCompare(b, 'es', { numeric: true });
+});
+
 /** Nombres de los datos que usan estos productos, sin repetir y con Color y Talla primero. */
 export function columnasDe(products: Product[]): string[] {
   const nombres: string[] = [];

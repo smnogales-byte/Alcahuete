@@ -1,0 +1,299 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { ArrowDown, ArrowLeft, ArrowUp, Camera, Loader2, Plus, Sparkles, X } from 'lucide-react';
+import { botonLinea, botonPrincipal } from '@/components/CrearClave';
+import { mejorarConIa, mensaje, prepararFoto, type Ia } from '@/components/PublicarSandav';
+import type { Product, Variant } from '@/lib/types';
+import { datoDe, ordenarTallas } from '@/lib/variantes';
+import { hojasDe, VerHoja, type Medidas } from './HojasCatalogo';
+import { Empty, PAGE_SIZE, Photo, SearchBar, ShowMore } from './VentasMovil';
+
+interface Catalogo {
+  negocio: string; datos: Record<string, string>; ia: Ia; elegido: boolean; disponibles: string[];
+  guardado: boolean; descripcion: string; medidas: Medidas; fotos: string[];
+}
+/** `foto` solo la tienen las que todavía no se guardan. */
+interface FotoCatalogo { vista: string; foto?: Blob }
+
+const MAXIMO_FOTOS = 8;
+const MEDIDAS = ['Largo', 'Pecho', 'Cintura', 'Cadera', 'Manga', 'Ancho', 'Alto'];
+const campo = 'w-full rounded-2xl bg-zinc-100 px-4 outline-none focus-visible:outline-2 focus-visible:outline-zinc-900';
+
+async function pedir(id: string, opciones: RequestInit = {}): Promise<Catalogo> {
+  const res = await fetch(`/api/catalogos/${id}`, { ...opciones, headers: { Authorization: `Bearer ${localStorage.getItem('sandav_token')}` } });
+  const cuerpo = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(cuerpo.error || 'No se pudo completar. Vuelve a intentarlo.');
+  return cuerpo;
+}
+
+/** Ventas elige un producto y arma su catálogo. El administrador solo lo ve. */
+export default function Catalogos({ products, imagesOf, soloVer }: { products: Product[]; imagesOf: (v: Variant) => string[]; soloVer: boolean }) {
+  const [busqueda, setBusqueda] = useState('');
+  const [limite, setLimite] = useState(PAGE_SIZE);
+  const [abierto, setAbierto] = useState<Product | null>(null);
+  if (abierto) return <Editor producto={abierto} soloVer={soloVer} onVolver={() => setAbierto(null)} />;
+
+  const texto = busqueda.trim().toLowerCase();
+  const visibles = products.filter((p) => !texto || `${p.nombre} ${p.codigoBase} ${p.categoria}`.toLowerCase().includes(texto));
+  return (
+    <>
+      <div className="md:w-96"><SearchBar value={busqueda} onChange={setBusqueda} placeholder="Buscar producto para el catálogo" /></div>
+      <ul className="grid xl:grid-cols-2 gap-x-10 mt-2">
+        {visibles.slice(0, limite).map((p) => (
+          <li key={p.id} className="flex items-center gap-4 py-4 border-b border-zinc-200">
+            <Photo src={p.variants.flatMap(imagesOf)[0]} alt={p.nombre} className="w-16 h-16" />
+            <span className="flex-1 min-w-0"><span className="block leading-snug">{p.nombre}</span><span className="block text-sm text-zinc-500">{p.categoria}</span></span>
+            <button type="button" onClick={() => setAbierto(p)} aria-label={`Catálogo de ${p.nombre}`} className={botonLinea}>{soloVer ? 'Ver' : 'Catálogo'}</button>
+          </li>
+        ))}
+      </ul>
+      {visibles.length === 0 && <Empty>No se encontraron productos</Empty>}
+      <ShowMore total={visibles.length} limit={limite} onMore={() => setLimite(limite + PAGE_SIZE)} />
+    </>
+  );
+}
+
+function Editor({ producto, soloVer, onVolver }: { producto: Product; soloVer: boolean; onVolver: () => void }) {
+  const [catalogo, setCatalogo] = useState<Catalogo | null>(null);
+  const [fotos, setFotos] = useState<FotoCatalogo[]>([]);
+  const [descripcion, setDescripcion] = useState('');
+  const [medidas, setMedidas] = useState<Medidas>({ nombres: [], filas: [] });
+  const [comparar, setComparar] = useState<{ i: number; nueva: FotoCatalogo } | null>(null);
+  const [ocupado, setOcupado] = useState('');
+  const [cambio, setCambio] = useState(false);
+  const [aviso, setAviso] = useState('');
+  const [error, setError] = useState('');
+  const abiertas = useRef<string[]>([]);
+  useEffect(() => () => abiertas.current.forEach((u) => URL.revokeObjectURL(u)), []);
+
+  const tallas = ordenarTallas([...new Set(producto.variants.map((v) => datoDe(v, 'Talla')).filter(Boolean))]);
+  const cargar = (c: Catalogo) => {
+    setCatalogo(c);
+    // La primera vez se proponen las fotos que ya tiene el producto.
+    setFotos((c.fotos.length > 0 ? c.fotos : c.disponibles.slice(0, 3)).map((vista) => ({ vista })));
+    setDescripcion(c.descripcion);
+    const filas = [...tallas, ...c.medidas.filas.map((f) => f.talla).filter((t) => !tallas.includes(t))];
+    setMedidas({
+      nombres: c.medidas.nombres,
+      filas: (filas.length > 0 ? filas : ['Única']).map((talla) => c.medidas.filas.find((f) => f.talla === talla) ?? { talla, valores: c.medidas.nombres.map(() => null) }),
+    });
+    setCambio(false);
+  };
+  useEffect(() => {
+    let vigente = true;
+    pedir(producto.id).then((c) => { if (vigente) cargar(c); }).catch((e) => { if (vigente) setError(mensaje(e)); });
+    return () => { vigente = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [producto.id]);
+
+  const tocar = () => { setCambio(true); setAviso(''); setError(''); };
+  const cambiarFotos = (f: (antes: FotoCatalogo[]) => FotoCatalogo[]) => { tocar(); setComparar(null); setFotos(f); };
+  const abrir = (foto: Blob): FotoCatalogo => {
+    const vista = URL.createObjectURL(foto);
+    abiertas.current.push(vista);
+    return { vista, foto };
+  };
+  const subir = async (archivos: File[]) => {
+    setError('');
+    try {
+      const listas: FotoCatalogo[] = [];
+      for (const archivo of archivos.slice(0, MAXIMO_FOTOS - fotos.length)) listas.push(abrir(await prepararFoto(archivo)));
+      cambiarFotos((antes) => [...antes, ...listas].slice(0, MAXIMO_FOTOS));
+    } catch (e) { setError(mensaje(e)); }
+  };
+  const mover = (i: number, paso: number) => cambiarFotos((antes) => {
+    const orden = [...antes];
+    [orden[i], orden[i + paso]] = [orden[i + paso], orden[i]];
+    return orden;
+  });
+
+  const mejorar = async (i: number) => {
+    setOcupado(`foto-${i}`);
+    setError('');
+    try {
+      const actual = fotos[i];
+      let foto = actual.foto;
+      if (!foto) {
+        const res = await fetch(actual.vista).catch(() => null);
+        if (!res?.ok) throw new Error('No se pudo abrir esa foto. Súbela desde tu equipo y vuelve a intentarlo.');
+        foto = await res.blob();
+      }
+      setComparar({ i, nueva: abrir(await mejorarConIa(producto.id, foto)) });
+      setCatalogo((c) => c && { ...c, ia: { ...c.ia, restantes: Math.max(0, c.ia.restantes - 1) } });
+    } catch (e) { setError(mensaje(e)); }
+    setOcupado('');
+  };
+
+  const alternarMedida = (nombre: string) => {
+    tocar();
+    setMedidas(({ nombres, filas }) => {
+      const i = nombres.indexOf(nombre);
+      return i < 0
+        ? { nombres: [...nombres, nombre], filas: filas.map((f) => ({ ...f, valores: [...f.valores, null] })) }
+        : { nombres: nombres.filter((_, n) => n !== i), filas: filas.map((f) => ({ ...f, valores: f.valores.filter((_, n) => n !== i) })) };
+    });
+  };
+  const medir = (fila: number, columna: number, valor: string) => {
+    tocar();
+    const numero = valor === '' ? null : Number(valor);
+    setMedidas((m) => ({ ...m, filas: m.filas.map((f, i) => (i === fila ? { ...f, valores: f.valores.map((v, c) => (c === columna ? numero : v)) } : f)) }));
+  };
+
+  const guardar = async () => {
+    setOcupado('guardar');
+    setError('');
+    try {
+      const envio = new FormData();
+      let nuevas = 0;
+      const direcciones = fotos.map(({ vista, foto }) => {
+        if (!foto) return vista;
+        envio.append('nuevas', foto, `foto-${nuevas}.jpg`);
+        return `nueva:${nuevas++}`;
+      });
+      envio.append('datos', JSON.stringify({ descripcion, medidas, fotos: direcciones }));
+      cargar(await pedir(producto.id, { method: 'PUT', body: envio }));
+      setAviso('Catálogo guardado');
+    } catch (e) { setError(mensaje(e)); }
+    setOcupado('');
+  };
+
+  const imprimir = () => {
+    const titulo = document.title;
+    // Es el nombre que propone el equipo al guardar el PDF.
+    document.title = `Catálogo ${producto.nombre}`;
+    window.addEventListener('afterprint', () => { document.title = titulo; }, { once: true });
+    window.print();
+  };
+
+  const volver = (
+    <button type="button" onClick={() => { if (!cambio || confirm('Hay cambios sin guardar. ¿Salir de todos modos?')) onVolver(); }} disabled={!!ocupado} className="inline-flex items-center gap-2 h-11 pr-4">
+      <ArrowLeft className="w-5 h-5" />Volver a los productos
+    </button>
+  );
+  if (!catalogo) return <>{volver}{error ? <p role="alert" className="text-rose-700">{error}</p> : <Empty>Abriendo el catálogo…</Empty>}</>;
+
+  const { ia, elegido, datos, negocio, disponibles } = catalogo;
+  const hojas = hojasDe({ producto, negocio, datos, descripcion, medidas, fotos: fotos.map((f) => f.vista) });
+  const tiene = (id: string) => hojas.some((h) => h.id.startsWith(id));
+  const faltan = [
+    !tiene('medidas') && 'Medidas: escríbelas abajo.',
+    !tiene('colores') && 'Colores: el producto no tiene colores registrados.',
+    !tiene('pagos') && 'Evita estafas: el administrador llena los datos de pago y envío en Ajustes.',
+    !tiene('redes') && 'Redes sociales: el administrador las llena en Ajustes.',
+  ].filter(Boolean) as string[];
+  const porAgregar = disponibles.filter((d) => !fotos.some((f) => f.vista === d));
+  const puedeMejorar = ia.conectada && elegido && ia.restantes > 0;
+
+  return (
+    <div>
+      {volver}
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+        <h2 className="text-lg font-semibold">Catálogo de {producto.nombre}</h2>
+        <div className="flex flex-wrap gap-3">
+          <button type="button" onClick={imprimir} disabled={hojas.length === 0} className={`${botonLinea} !h-12`}>Descargar PDF o imprimir</button>
+          {!soloVer && <button type="button" onClick={guardar} disabled={!!ocupado || fotos.length === 0 || (!cambio && catalogo.guardado)} className={botonPrincipal}>
+            {ocupado === 'guardar' && <Loader2 className="w-5 h-5 animate-spin" />}Guardar catálogo
+          </button>}
+        </div>
+      </div>
+      {aviso && <p role="status" className="text-green-700 mb-3">{aviso}</p>}
+      {error && <p role="alert" className="text-rose-700 mb-3">{error}</p>}
+
+      <div className={soloVer ? '' : 'grid grid-cols-1 lg:grid-cols-[360px_minmax(0,1fr)] gap-8 items-start'}>
+        {!soloVer && <div className="space-y-8">
+          <section aria-label="Fotos">
+            <h3 className="font-semibold mb-1">Fotos</h3>
+            <p className="text-sm text-zinc-500 mb-3">La primera es la portada. Usa fotos reales, hasta {MAXIMO_FOTOS}.</p>
+            <ul className="space-y-3">
+              {fotos.map((f, i) => (
+                <li key={f.vista}>
+                  <div className="flex items-center gap-2">
+                    <Photo src={f.vista} alt={`Foto ${i + 1}`} className="w-16 h-16" />
+                    <button type="button" onClick={() => mover(i, -1)} disabled={!!ocupado || i === 0} aria-label={`Subir foto ${i + 1}`} className="w-10 h-11 flex items-center justify-center disabled:text-zinc-300"><ArrowUp className="w-4 h-4" /></button>
+                    <button type="button" onClick={() => mover(i, 1)} disabled={!!ocupado || i === fotos.length - 1} aria-label={`Bajar foto ${i + 1}`} className="w-10 h-11 flex items-center justify-center disabled:text-zinc-300"><ArrowDown className="w-4 h-4" /></button>
+                    {puedeMejorar && <button type="button" onClick={() => mejorar(i)} disabled={!!ocupado} aria-label={`Mejorar foto ${i + 1} con IA`} className={`${botonLinea} !px-4`}>
+                      {ocupado === `foto-${i}` ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}{ocupado === `foto-${i}` ? 'Mejorando' : 'Mejorar'}
+                    </button>}
+                    <button type="button" onClick={() => cambiarFotos((a) => a.filter((_, n) => n !== i))} disabled={!!ocupado} aria-label={`Quitar foto ${i + 1}`} className="w-10 h-11 ml-auto flex items-center justify-center"><X className="w-4 h-4" /></button>
+                  </div>
+                  {comparar?.i === i && (
+                    <div className="mt-3 rounded-2xl border border-zinc-200 p-3">
+                      <p className="text-sm text-zinc-600 mb-2">Compara. Si la IA cambió algo del producto, deja la original.</p>
+                      <div className="grid grid-cols-2 gap-3">
+                        {([['Dejar original', f, () => setComparar(null)], ['Usar mejorada', comparar.nueva, () => cambiarFotos((a) => a.map((x, n) => (n === i ? comparar.nueva : x)))]] as const).map(([rotulo, foto, usar]) => (
+                          <button key={rotulo} type="button" onClick={usar} className="rounded-xl border border-zinc-300 overflow-hidden text-sm">
+                            <img src={foto.vista} alt="" className="w-full aspect-square object-contain bg-white" /><span className="block py-3">{rotulo}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+            {fotos.length < MAXIMO_FOTOS && (
+              <div className="flex flex-wrap items-center gap-2 mt-3">
+                <label className={`${botonLinea} cursor-pointer has-[:focus-visible]:outline-2`}>
+                  <input type="file" accept="image/*" multiple disabled={!!ocupado} className="sr-only" onChange={(e) => { subir([...(e.target.files ?? [])]); e.target.value = ''; }} />
+                  <Camera className="w-4 h-4" />Subir fotos
+                </label>
+                {porAgregar.slice(0, 8).map((d) => (
+                  <button key={d} type="button" disabled={!!ocupado} onClick={() => cambiarFotos((a) => [...a, { vista: d }])} aria-label="Agregar esta foto del producto" className="relative">
+                    <Photo src={d} alt="" className="w-11 h-11" /><span className="absolute -right-1 -bottom-1 rounded-full bg-foreground text-white p-0.5"><Plus className="w-3 h-3" /></span>
+                  </button>
+                ))}
+              </div>
+            )}
+            <p className="text-sm text-zinc-500 mt-3">
+              {!ia.conectada ? 'La mejora de fotos con IA todavía no está conectada.'
+                : !elegido ? 'Para mejorar las fotos con IA, el administrador debe elegir antes este producto en Productos.'
+                : ia.restantes === 0 ? 'Ya se usaron las mejoras de hoy.'
+                : ia.enEsteEquipo ? 'La IA gratuita de este equipo tarda unos 2 minutos por foto.'
+                : `Al mejorarla, la foto se envía a ${ia.nombre}.`}
+            </p>
+          </section>
+
+          <section aria-label="Descripción">
+            <label htmlFor="cat-descripcion" className="block font-semibold mb-2">Descripción corta</label>
+            <textarea id="cat-descripcion" rows={3} maxLength={200} value={descripcion} onChange={(e) => { tocar(); setDescripcion(e.target.value); }} className={`${campo} py-3`} placeholder="Opcional" />
+          </section>
+
+          <section aria-label="Medidas">
+            <h3 className="font-semibold mb-1">Medidas en centímetros</h3>
+            <p className="text-sm text-zinc-500 mb-3">Marca las que mediste. Si no llenas ninguna, la página no sale.</p>
+            <div className="flex flex-wrap gap-2">
+              {[...MEDIDAS, ...medidas.nombres.filter((n) => !MEDIDAS.includes(n))].map((n) => (
+                <button key={n} type="button" aria-pressed={medidas.nombres.includes(n)} onClick={() => alternarMedida(n)}
+                  className={`h-10 px-4 rounded-full border text-sm ${medidas.nombres.includes(n) ? 'border-foreground font-semibold' : 'border-zinc-300 text-zinc-600'}`}>{n}</button>
+              ))}
+            </div>
+            {medidas.nombres.length > 0 && (
+              <div className="overflow-x-auto mt-3">
+                <table className="text-sm">
+                  <thead><tr><th scope="col" className="text-left font-normal text-zinc-500 pr-3">Talla</th>{medidas.nombres.map((n) => <th key={n} scope="col" className="font-normal text-zinc-500 pb-1">{n}</th>)}</tr></thead>
+                  <tbody>{medidas.filas.map((f, i) => (
+                    <tr key={f.talla}><th scope="row" className="text-left font-medium pr-3">{f.talla}</th>
+                      {f.valores.map((v, c) => <td key={c} className="p-1"><input type="number" inputMode="decimal" min="1" max="500" step="0.5" value={v ?? ''} onChange={(e) => medir(i, c, e.target.value)} aria-label={`${medidas.nombres[c]}, talla ${f.talla}`} className={`${campo} !w-20 !px-3 h-11`} /></td>)}
+                    </tr>
+                  ))}</tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        </div>}
+
+        <section aria-label="Páginas del catálogo">
+          {hojas.length === 0 ? <Empty>Agrega una foto para ver el catálogo</Empty> : <>
+            <ul className="grid grid-cols-2 xl:grid-cols-3 gap-4 md:gap-6">
+              {hojas.map((h) => <li key={h.id}><div className="border border-zinc-200"><VerHoja hoja={h} /></div><p className="text-sm text-zinc-500 mt-2">{h.nombre}</p></li>)}
+            </ul>
+            {faltan.length > 0 && <div className="mt-6 rounded-2xl bg-zinc-100 p-4 text-sm"><p className="font-semibold mb-1">Páginas que no salen porque faltan datos</p><ul className="space-y-1">{faltan.map((f) => <li key={f}>{f}</li>)}</ul></div>}
+          </>}
+        </section>
+      </div>
+      {createPortal(<div className="catalogo-papel" aria-hidden="true">{hojas.map((h) => <VerHoja key={h.id} hoja={h} />)}</div>, document.body)}
+    </div>
+  );
+}

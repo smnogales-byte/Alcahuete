@@ -16,7 +16,7 @@ type Vista = (typeof VISTAS)[number]['id'];
 interface Publicacion { productId: string; elegido: boolean; activo: boolean; fotos: { vista: string; direccion: string; original?: string }[] }
 interface Estado { negocio: string; limite: number; usados: number; publicaciones: Publicacion[]; ia: Ia }
 /** Sin conexión con la IA, la pantalla funciona con un ejemplo hecho aquí mismo. */
-interface Ia { conectada: boolean; restantes: number; nombre?: string; enEsteEquipo?: boolean }
+export interface Ia { conectada: boolean; restantes: number; nombre?: string; enEsteEquipo?: boolean }
 interface Foto { foto: Blob; vista: string }
 type Nueva = Foto & { mejorada?: Foto; usarMejorada?: boolean };
 
@@ -30,10 +30,10 @@ async function pedir(ruta = '', opciones: RequestInit = {}): Promise<Estado> {
   return cuerpo;
 }
 
-const mensaje = (e: unknown) => (e instanceof Error ? e.message : 'No se pudo completar.');
+export const mensaje = (e: unknown) => (e instanceof Error ? e.message : 'No se pudo completar.');
 
 /** Reduce la foto antes de enviarla. Así también se quitan los datos ocultos, como el lugar donde se tomó. */
-async function prepararFoto(archivo: File): Promise<Blob> {
+export async function prepararFoto(archivo: File): Promise<Blob> {
   const MAXIMO = 1600;
   const imagen = await createImageBitmap(archivo).catch(() => { throw new Error('Esa foto no se puede abrir. Prueba con una en JPG o PNG.'); });
   const escala = Math.min(1, MAXIMO / Math.max(imagen.width, imagen.height));
@@ -77,7 +77,7 @@ async function mejoraDeEjemplo(foto: Blob): Promise<Blob> {
     lienzo.toBlob((b) => (b ? listo(b) : fallo(new Error('No se pudo preparar el ejemplo.'))), 'image/jpeg', 0.88));
 }
 
-async function mejorarConIa(productId: string, foto: Blob): Promise<Blob> {
+export async function mejorarConIa(productId: string, foto: Blob): Promise<Blob> {
   const datos = new FormData();
   datos.append('foto', foto, 'foto.jpg');
   const res = await fetch(`/api/publicaciones/${productId}/mejorar`, {

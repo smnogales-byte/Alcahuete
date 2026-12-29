@@ -734,6 +734,19 @@ export default function AdminDashboard() {
   );
 }
 
+/** Cada negocio escribe los suyos: nunca se llenan solos. */
+const CAMPOS_CATALOGO: { clave: string; nombre: string; ejemplo: string; largo?: boolean }[] = [
+  { clave: 'catalogo_marca', nombre: 'Nombre en la portada', ejemplo: 'Si lo dejas vacío, sale el nombre del negocio' },
+  { clave: 'catalogo_ruc', nombre: 'RUC', ejemplo: 'Número y a nombre de quién está' },
+  { clave: 'catalogo_pago', nombre: 'Datos para transferencia', ejemplo: 'Banco, tipo de cuenta, número y titular', largo: true },
+  { clave: 'catalogo_transporte', nombre: 'Envíos', ejemplo: 'Con qué empresa envías y cuánto tarda', largo: true },
+  { clave: 'catalogo_consejos', nombre: 'Consejos para evitar estafas', ejemplo: 'Por ejemplo: confirma con nosotros antes de pagar', largo: true },
+  { clave: 'catalogo_whatsapp', nombre: 'WhatsApp', ejemplo: 'Número' },
+  { clave: 'catalogo_facebook', nombre: 'Facebook', ejemplo: 'Nombre de la página' },
+  { clave: 'catalogo_instagram', nombre: 'Instagram', ejemplo: '@usuario' },
+  { clave: 'catalogo_tiktok', nombre: 'TikTok', ejemplo: '@usuario' },
+];
+
 function AdminSettingsPanel() {
   const [settings, setSettings] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
@@ -844,6 +857,21 @@ function AdminSettingsPanel() {
                      </p>
                   </div>
                </div>
+           </div>
+
+           <div className="mt-8">
+              <h5 className="text-[10px] font-black uppercase tracking-widest text-zinc-600 border-b dark:border-zinc-800 pb-2">Datos para los catálogos</h5>
+              <p className="text-zinc-500 text-sm my-3">Salen impresos en los catálogos que hace Ventas, y los verán tus clientes. Lo que dejes vacío no aparece.</p>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {CAMPOS_CATALOGO.map(({ clave, nombre, ejemplo, largo }) => {
+                  const campo = {
+                    id: clave, placeholder: ejemplo, maxLength: largo ? 400 : 80, value: settings[clave] || '',
+                    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setSettings({ ...settings, [clave]: e.target.value }),
+                    className: 'w-full p-3 mt-1 bg-zinc-50 border border-zinc-100 rounded-xl text-sm outline-none focus:ring-2 focus:ring-primary',
+                  };
+                  return <div key={clave}><label htmlFor={clave}>{nombre}</label>{largo ? <textarea rows={4} {...campo} /> : <input type="text" {...campo} />}</div>;
+                })}
+              </div>
            </div>
 
            <div className="mt-8 space-y-6">

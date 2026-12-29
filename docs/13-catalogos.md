@@ -1,0 +1,34 @@
+# Catálogo de un producto
+
+Ventas elige un producto y arma un catálogo de varias páginas en tamaño A4.
+
+## Cómo se usa
+
+1. El administrador escribe una vez, en **Ajustes**, los datos de pago, envío, RUC y redes sociales del negocio.
+2. Ventas entra a **Catálogos**, busca el producto y pulsa **Catálogo**.
+3. Ordena las fotos o sube otras, escribe una descripción corta y las medidas en centímetros. Las páginas se ven al lado.
+4. Pulsa **Guardar catálogo**, y **Descargar PDF o imprimir** para obtener el archivo ("Guardar como PDF").
+
+## De dónde sale cada página
+
+| Página | Datos | Si faltan |
+|---|---|---|
+| Portada, título y detalles | Fotos, nombre, categoría, material, género y tallas del producto | Sin fotos no hay catálogo |
+| Medidas | Las que escribe Ventas | No sale |
+| Colores | Los colores registrados. El tono es aproximado, según el nombre | No sale |
+| Evita estafas | Ajustes: `catalogo_transporte`, `catalogo_pago`, `catalogo_ruc`, `catalogo_consejos` | No sale |
+| Redes sociales | Ajustes: `catalogo_facebook`, `catalogo_instagram`, `catalogo_tiktok`, `catalogo_whatsapp` | No sale |
+
+Nada se inventa ni se copia de otro negocio. La IA solo mejora fotos, y una persona compara antes de usarlas.
+
+## Límites
+
+- El catálogo no ocupa publicaciones de Sandav. Mejorar fotos con IA sí: solo con los productos que eligió el administrador, y dentro del tope diario.
+- Hasta 8 fotos por catálogo. Solo se aceptan las del producto o las que se suben.
+- `PUT /api/catalogos/:productId` es solo de `ventas`. `GET` es de `ventas` y `admin`.
+
+## Archivos
+
+- `backend/src/services/catalogo.service.ts`: datos, medidas y fotos. Tabla `"Catalogo"`.
+- `frontend/src/components/Catalogos.tsx`: la lista y la pantalla para armarlo.
+- `frontend/src/components/HojasCatalogo.tsx` y `frontend/src/catalogo.css`: las páginas.

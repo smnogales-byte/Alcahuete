@@ -1,6 +1,6 @@
 import {
   LayoutDashboard, Package, Calculator, ShoppingCart, Users, Settings, PieChart, FileText,
-  BarChart3, Clock, ShoppingBag, ShieldAlert, Landmark, TrendingUp, Warehouse, ArrowRightLeft, Eye,
+  BarChart3, BookOpen, Clock, ShoppingBag, ShieldAlert, Landmark, TrendingUp, Warehouse, ArrowRightLeft, Eye,
   type LucideIcon,
 } from 'lucide-react';
 import { useRole } from '@/context/RoleContext';
@@ -41,6 +41,7 @@ const ROLE_NAV_ITEMS: Record<string, NavItem[]> = {
     { name: 'POS / Nueva Venta', short: 'Vender', primary: true, icon: ShoppingCart, path: '/?tab=pos' },
     { name: 'Historial de Ventas', short: 'Historial', primary: true, icon: FileText, path: '/?tab=historial' },
     { name: 'Inventario', primary: true, icon: Package, path: '/?tab=inventario' },
+    { name: 'Catálogos', primary: true, icon: BookOpen, path: '/?tab=catalogos' },
   ],
 };
 

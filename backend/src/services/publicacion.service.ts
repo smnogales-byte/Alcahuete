@@ -15,7 +15,7 @@ export type Vista = keyof typeof VISTAS;
 interface Foto { vista: string; direccion: string; original?: string }
 
 export const CARPETA_FOTOS = path.resolve(__dirname, "../../uploads/publicaciones");
-const RUTA_FOTOS = "/api/publicaciones/fotos/";
+export const RUTA_FOTOS = "/api/publicaciones/fotos/";
 const falla = (mensaje: string, status = 400) => Object.assign(new Error(mensaje), { status });
 
 /** El tipo sale de los primeros bytes: el nombre del archivo puede mentir. */
@@ -27,13 +27,23 @@ export function extensionDe(datos: Buffer): string | null {
 }
 
 const archivosDe = (fotos: Foto[]) => fotos.flatMap((f) => (f.original ? [f.direccion, f.original] : [f.direccion]));
-const borrarFotos = (direcciones: string[]) =>
+export const borrarFotos = (direcciones: string[]) =>
   Promise.all(direcciones.map((d) => fs.rm(path.join(CARPETA_FOTOS, path.basename(d)), { force: true }).catch(() => {})));
 
 const anotar = (user: AuthPayload, accion: string, producto: string) =>
   prisma.auditLog.create({
     data: { usuario: user.username, accion, entidad: `Producto ${producto}`, detalles: `${accion}: ${producto}`, tipo: "sandav" },
   });
+
+/** Guarda la foto con un nombre imposible de adivinar y devuelve su dirección. */
+export async function guardarFoto(datos: Buffer): Promise<string> {
+  const extension = extensionDe(datos);
+  if (!extension) throw falla("Esa foto no se puede usar. Sube una en JPG, PNG o WebP.");
+  const archivo = `${randomUUID()}${extension}`;
+  await fs.mkdir(CARPETA_FOTOS, { recursive: true });
+  await fs.writeFile(path.join(CARPETA_FOTOS, archivo), datos);
+  return RUTA_FOTOS + archivo;
+}
 
 /** El producto ocupa un lugar del negocio. Uno a la vez: dos pedidos juntos no pueden pasar del límite. */
 async function ocuparLugar(db: Prisma.TransactionClient, productId: string, limite: number) {
@@ -88,15 +98,11 @@ export const publicacionService = {
     const escritas: string[] = [];
     let sobran: string[] = [];
     const guardar = async (datos: Buffer) => {
-      const extension = extensionDe(datos);
-      if (!extension) throw falla("Esa foto no se puede usar. Sube una en JPG, PNG o WebP.");
-      const archivo = `${randomUUID()}${extension}`;
-      escritas.push(RUTA_FOTOS + archivo);
-      await fs.writeFile(path.join(CARPETA_FOTOS, archivo), datos);
-      return RUTA_FOTOS + archivo;
+      const direccion = await guardarFoto(datos);
+      escritas.push(direccion);
+      return direccion;
     };
     try {
-      await fs.mkdir(CARPETA_FOTOS, { recursive: true });
       for (const vista of Object.keys(VISTAS) as Vista[]) {
         const real = archivos[vista];
         const mejorada = mejoradas[vista];
@@ -124,7 +130,9 @@ export const publicacionService = {
 
         const datos = { elegido: true, activo: true, fotos: fotos as any, enviadoPor: user.username };
         await db.publicacionSandav.upsert({ where: { productId }, create: { productId, ...datos }, update: datos });
-        const enUso = archivosDe(fotos);
+        // Las que usa el catálogo de Ventas se conservan.
+        const catalogo = await db.catalogo.findUnique({ where: { productId }, select: { fotos: true } });
+        const enUso = [...archivosDe(fotos), ...((catalogo?.fotos ?? []) as string[])];
         sobran = archivosDe(anteriores).filter((d) => !enUso.includes(d));
         await db.auditLog.create({
           data: {

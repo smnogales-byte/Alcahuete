@@ -17,6 +17,7 @@ model Product {
   variants   Variant[]
   attributes ProductAttribute[]
   publicacion PublicacionSandav?
+  catalogo    Catalogo?
   createdAt  DateTime  @default(now())
 }
 
@@ -45,6 +46,19 @@ model ProductAttribute {
   orden     Int     @default(0)
 
   @@unique([productId, nombre])
+}
+
+// Lo que Ventas prepara para el catálogo de un producto. Los datos del negocio están en Setting (catalogo_…).
+model Catalogo {
+  id            String   @id @default(cuid())
+  productId     String   @unique
+  product       Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  descripcion   String   @default("")
+  medidas       Json     @default("{}") // { "nombres": ["Largo"], "filas": [{ "talla": "M", "valores": [70] }] } en cm
+  fotos         Json     @default("[]") // Direcciones, en el orden en que salen
+  hechoPor      String
+  createdAt     DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
 }
 
 model Variant {

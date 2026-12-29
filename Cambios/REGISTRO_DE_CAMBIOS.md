@@ -4,7 +4,25 @@
 > Cada cambio nuevo se agrega al inicio de la tabla con: fecha, quién lo pidió,
 > qué se hizo, archivos tocados y estado.
 
-## Último cambio: 13.4.0 — Publicar productos en Sandav
+## Último cambio: 13.5.0 — Catálogo de un producto
+
+| Campo | Detalle |
+|-------|---------|
+| **Fecha** | 2026-12-28 |
+| **Solicitado por** | ALEJANDRO |
+| **Descripción** | Ventas elige un producto y arma un catálogo de varias páginas, listo para guardar en PDF o imprimir. |
+
+- Sección nueva **Catálogos** en Ventas. El administrador la ve sin cambiar nada.
+- Páginas: portada, título, detalles, medidas, colores, evita estafas y redes sociales.
+- Todo sale de lo que registró el negocio. Si falta un dato, su página no sale y se avisa cuál es.
+- Los datos de pago, envío y redes los escribe el administrador de cada negocio en Ajustes.
+- Se puede hacer con cualquier producto y no ocupa publicaciones de Sandav. Mejorar las fotos con IA sí: solo con los productos que eligió el administrador.
+- El asistente de Sandav ya recibe solo los productos elegidos, con sus tres fotos. Se cambió en su propio proyecto.
+- Tabla nueva `Catalogo`. Ver `docs/13-catalogos.md`.
+
+---
+
+## 13.4.0 — Publicar productos en Sandav
 
 | Campo | Detalle |
 |-------|---------|
@@ -19,7 +37,7 @@
 - Cada negocio elige 3 productos a la vez, y solo con esos puede publicar y usar la IA. El super administrador cambia ese número en la página del negocio.
 - Retirar un producto libera su lugar. Sus fotos se guardan por si se vuelve a enviar.
 - Cada envío, cambio y retiro queda en la auditoría con el nombre de quien lo hizo.
-- Falta que el asistente de Sandav lea solo los productos elegidos. Ver `docs/12-publicar-en-sandav.md`.
+- Ver `docs/12-publicar-en-sandav.md`.
 
 ---
 
