@@ -73,6 +73,7 @@ export const bodegaService = {
   async listByBodega(bodegaId: string, agotados = false) {
     const allProducts = await prisma.product.findMany({
       include: {
+        attributes: { orderBy: { orden: "asc" } },
         variants: {
           include: {
             codigosFabrica: { select: { codigo: true } },

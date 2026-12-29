@@ -8,6 +8,7 @@ import { Package, Plus, Search, Tag, DollarSign, Barcode, Printer, Download, Arr
 import { Product, Variant, ProductAttribute } from '@/lib/types';
 import { columnasDe, datoDe, detalleDeVariante, varianteCoincide } from '@/lib/variantes';
 import CodigosFabrica from './CodigosFabrica';
+import IngresarLote from './IngresarLote';
 import Etiquetas, { type PedidoEtiquetas } from './Etiquetas';
 
 const COLOR_PALETTE = [
@@ -217,6 +218,9 @@ export default function BodegaDashboard() {
   const existenciasDe = (v: Variant) => (bodegaId ? v.bodegaStocks?.find((s) => s.bodegaId === bodegaId)?.stock || 0 : v.stock);
   const pedirEtiquetas = (producto: Product, variantes: Variant[]) =>
     setEtiquetas({ producto, filas: variantes.map((variante) => ({ variante, cantidad: variante.codigosFabrica?.length ? 0 : existenciasDe(variante) })) });
+
+  const [loteDe, setLoteDe] = useState<string | null>(null);
+  const productoDelLote = products.find(p => p.id === loteDe);
 
   const [codigosDe, setCodigosDe] = useState<{ productId: string; variantId: string } | null>(null);
   const productoConCodigo = products.find(p => p.id === codigosDe?.productId);
@@ -1085,6 +1089,17 @@ export default function BodegaDashboard() {
         <Etiquetas key={etiquetas.filas.map(f => `${f.variante.id}:${f.cantidad}`).join()} pedido={etiquetas} onCerrar={() => setEtiquetas(null)} />
       )}
 
+      {productoDelLote && (
+        <IngresarLote key={productoDelLote.id} producto={productoDelLote} bodegaId={bodegaId || undefined} usuario={user?.username || 'bodega'} onCerrar={() => setLoteDe(null)}
+          onNuevaVariante={() => { setLoteDe(null); setActiveProductId(productoDelLote.id); setVariantModalOpen(true); }}
+          onEnviado={(nuevas, filas) => {
+            setSolicitudes(prev => [...nuevas, ...prev]);
+            if (filas.some(f => !f.variante.codigosFabrica?.length)) {
+              setEtiquetas({ producto: productoDelLote, filas: filas.map(f => (f.variante.codigosFabrica?.length ? { ...f, cantidad: 0 } : f)) });
+            }
+          }} />
+      )}
+
       {productoConCodigo && varianteConCodigo && (
         <CodigosFabrica key={varianteConCodigo.id} producto={productoConCodigo} variante={varianteConCodigo} onCerrar={() => setCodigosDe(null)}
           onCambio={(codigosFabrica) => setProducts(prev => prev.map(p => p.id !== productoConCodigo.id ? p : { ...p, variants: p.variants.map(v => v.id === varianteConCodigo.id ? { ...v, codigosFabrica } : v) }))} />
@@ -1694,6 +1709,12 @@ export default function BodegaDashboard() {
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
+                    {p.variants.length > 0 && <button
+                      onClick={() => setLoteDe(p.id)}
+                      className="px-4 py-2.5 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs font-black hover:bg-zinc-50 transition-all flex items-center gap-2 shadow-sm"
+                    >
+                      <ArrowUpRight className="w-4 h-4" /> Ingresar lote
+                    </button>}
                     {p.variants.length > 0 && <button
                       onClick={() => pedirEtiquetas(p, p.variants)}
                       className="px-4 py-2.5 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs font-black hover:bg-zinc-50 transition-all flex items-center gap-2 shadow-sm"

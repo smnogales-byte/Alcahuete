@@ -13,6 +13,8 @@
 | **Descripción** | Bodega imprime en impresora térmica una etiqueta por unidad, al crear un producto y al llegar un lote nuevo. |
 
 - Al crear un producto o una variante con stock se abre **Imprimir etiquetas** con una etiqueta por unidad. Al ingresar mercancía, solo las del lote nuevo.
+- **Ingresar lote**: varias tallas o colores del mismo producto a la vez, con su cantidad y costo. Cada uno lleva su propio código.
+- En la vista de una bodega ya se ven los datos del producto (talla, color) y se pueden escribir al añadir una variante.
 - QR o código de barras, en cinco tamaños o uno propio. Cada equipo recuerda su elección.
 - La etiqueta lleva el SKU, que Ventas ya reconoce al escanear. Las unidades iguales comparten código.
 - **Código de fábrica**: si el producto ya trae código de barras, Bodega lo registra y Ventas lo reconoce sin otra etiqueta. Un código no puede ser de dos productos.

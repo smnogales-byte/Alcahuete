@@ -7,7 +7,8 @@ Las imprime Bodega, una por unidad, en una impresora térmica instalada en el eq
 | Acción | Etiquetas propuestas |
 |---|---|
 | Crear un producto o añadir una variante con stock | Una por unidad |
-| Ingresar mercancía | Solo las unidades que entran, aunque el administrador todavía no apruebe el ingreso |
+| **Ingresar lote**: varias tallas o colores del producto a la vez | Las unidades que entran de cada uno, cada cual con su código |
+| Ingresar mercancía de una variante | Solo las unidades que entran, aunque el administrador todavía no apruebe el ingreso |
 | Botón **Etiquetas** del producto o la impresora de una variante | El stock actual de esa bodega |
 
 El número se puede cambiar antes de imprimir (hasta 1000 por vez).
