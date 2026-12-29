@@ -27,13 +27,13 @@ export const publicacionesController = {
 
 const TIPOS: Record<string, string> = { ".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp" };
 
-/** Devuelve la foto mejorada sin guardarla: el administrador la compara y decide si la usa. */
-export async function mejorarFoto(req: Request, res: Response) {
+/** Devuelve la foto mejorada sin guardarla: una persona la compara y decide si la usa. `exigir` falla si el producto no puede usarla. */
+export const mejorarFotoCon = (exigir: (productId: string) => Promise<void>) => async (req: Request, res: Response) => {
   try {
     const foto = req.file?.buffer;
     const tipo = foto && TIPOS[extensionDe(foto) ?? ""];
     if (!foto || !tipo) return res.status(400).json({ error: "Esa foto no se puede usar. Sube una en JPG, PNG o WebP." });
-    await publicacionService.exigirElegido(req.params.productId);
+    await exigir(req.params.productId);
     const mejorada = await mejoraFotosService.mejorar(foto, tipo, (req as any).user.username);
     const tipoNuevo = TIPOS[extensionDe(mejorada) ?? ""];
     if (!tipoNuevo) return res.status(502).json({ error: "No se pudo mejorar la foto. Puedes enviar la original o intentarlo otra vez." });
@@ -42,7 +42,7 @@ export async function mejorarFoto(req: Request, res: Response) {
     if (!e.status) console.error("Error al mejorar una foto:", e);
     res.status(e.status || 500).json({ error: e.status ? e.message : "No se pudo completar. Vuelve a intentarlo." });
   }
-}
+};
 
 const subida = multer({ storage: multer.memoryStorage(), limits: { fileSize: 12 * 1024 * 1024 } });
 

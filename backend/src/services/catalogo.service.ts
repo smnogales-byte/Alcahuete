@@ -65,14 +65,17 @@ export const catalogoService = {
       negocio: negocio.nombre,
       datos: Object.fromEntries(ajustes.map((a) => [a.key.replace("catalogo_", ""), a.value.trim()])),
       ia,
-      // La IA cuenta en el número que asignó el super administrador: solo sirve con los productos elegidos.
-      elegido: !!producto.publicacion?.elegido,
       disponibles,
       guardado: !!producto.catalogo,
       descripcion: producto.catalogo?.descripcion ?? "",
       medidas: (producto.catalogo?.medidas ?? { nombres: [], filas: [] }) as unknown as Medidas,
       fotos: guardadas,
     };
+  },
+
+  /** La IA del catálogo sirve con cualquier producto. Solo la limita el tope diario del negocio. */
+  async exigirProducto(productId: string) {
+    if (!(await prisma.product.findUnique({ where: { id: productId }, select: { id: true } }))) throw falla("Producto no encontrado", 404);
   },
 
   /** `fotos` lleva direcciones que ya son de este producto, o "nueva:0" para la primera que llega en este envío. */

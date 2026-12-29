@@ -12,7 +12,7 @@ El servidor revisa el rol en cada acción (`requireRole` y `alAprobar` en `backe
 | Registrar abonos | `ventas` y `contabilidad`; los aprueba `admin` |
 | Elegir productos para Sandav, publicarlos y generar su catálogo con IA | `admin`, hasta el límite que pone el super administrador |
 | Hacer el catálogo de un producto | `ventas`. `admin` solo lo ve |
-| Mejorar fotos con IA | `admin` y `ventas`, solo con los productos elegidos para Sandav |
+| Mejorar fotos con IA | `ventas`, en Catálogos, con cualquier producto. `admin`, en Publicar en Sandav, con los elegidos |
 | Usuarios, bodegas, categorías, precios, ajustes y aprobaciones | `admin` |
 
 El administrador ve ventas, bodega y contabilidad sin poder cambiarlas. Lo que se guarda allí al aprobar una

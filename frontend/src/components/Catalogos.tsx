@@ -11,7 +11,7 @@ import { hojasDe, VerHoja, type Medidas } from './HojasCatalogo';
 import { Empty, PAGE_SIZE, Photo, SearchBar, ShowMore } from './VentasMovil';
 
 interface Catalogo {
-  negocio: string; datos: Record<string, string>; ia: Ia; elegido: boolean; disponibles: string[];
+  negocio: string; datos: Record<string, string>; ia: Ia; disponibles: string[];
   guardado: boolean; descripcion: string; medidas: Medidas; fotos: string[];
 }
 /** `foto` solo la tienen las que todavía no se guardan. */
@@ -60,12 +60,15 @@ function Editor({ producto, soloVer, onVolver }: { producto: Product; soloVer: b
   const [fotos, setFotos] = useState<FotoCatalogo[]>([]);
   const [descripcion, setDescripcion] = useState('');
   const [medidas, setMedidas] = useState<Medidas>({ nombres: [], filas: [] });
-  const [comparar, setComparar] = useState<{ i: number; nueva: FotoCatalogo } | null>(null);
+  /** La mejorada de cada foto, por la dirección de la original, hasta que alguien elige. */
+  const [mejoradas, setMejoradas] = useState<Record<string, FotoCatalogo>>({});
+  const [avance, setAvance] = useState('');
   const [ocupado, setOcupado] = useState('');
   const [cambio, setCambio] = useState(false);
   const [aviso, setAviso] = useState('');
   const [error, setError] = useState('');
   const abiertas = useRef<string[]>([]);
+  const hechas = useRef(new Set<string>());
   useEffect(() => () => abiertas.current.forEach((u) => URL.revokeObjectURL(u)), []);
 
   const tallas = ordenarTallas([...new Set(producto.variants.map((v) => datoDe(v, 'Talla')).filter(Boolean))]);
@@ -89,7 +92,7 @@ function Editor({ producto, soloVer, onVolver }: { producto: Product; soloVer: b
   }, [producto.id]);
 
   const tocar = () => { setCambio(true); setAviso(''); setError(''); };
-  const cambiarFotos = (f: (antes: FotoCatalogo[]) => FotoCatalogo[]) => { tocar(); setComparar(null); setFotos(f); };
+  const cambiarFotos = (f: (antes: FotoCatalogo[]) => FotoCatalogo[]) => { tocar(); setFotos(f); };
   const abrir = (foto: Blob): FotoCatalogo => {
     const vista = URL.createObjectURL(foto);
     abiertas.current.push(vista);
@@ -109,21 +112,29 @@ function Editor({ producto, soloVer, onVolver }: { producto: Product; soloVer: b
     return orden;
   });
 
-  const mejorar = async (i: number) => {
-    setOcupado(`foto-${i}`);
+  const mejorar = async (elegidas: FotoCatalogo[]) => {
     setError('');
     try {
-      const actual = fotos[i];
-      let foto = actual.foto;
-      if (!foto) {
-        const res = await fetch(actual.vista).catch(() => null);
-        if (!res?.ok) throw new Error('No se pudo abrir esa foto. Súbela desde tu equipo y vuelve a intentarlo.');
-        foto = await res.blob();
+      for (const [n, actual] of elegidas.entries()) {
+        setOcupado(actual.vista);
+        setAvance(elegidas.length > 1 ? ` ${n + 1} de ${elegidas.length}` : '');
+        let foto = actual.foto;
+        if (!foto) {
+          const res = await fetch(actual.vista).catch(() => null);
+          if (!res?.ok) throw new Error('No se pudo abrir esa foto. Súbela desde tu equipo y vuelve a intentarlo.');
+          foto = await res.blob();
+        }
+        const nueva = abrir(await mejorarConIa(`catalogos/${producto.id}`, foto));
+        setMejoradas((m) => ({ ...m, [actual.vista]: nueva }));
+        setCatalogo((c) => c && { ...c, ia: { ...c.ia, restantes: Math.max(0, c.ia.restantes - 1) } });
       }
-      setComparar({ i, nueva: abrir(await mejorarConIa(producto.id, foto)) });
-      setCatalogo((c) => c && { ...c, ia: { ...c.ia, restantes: Math.max(0, c.ia.restantes - 1) } });
     } catch (e) { setError(mensaje(e)); }
     setOcupado('');
+  };
+  const decidir = (original: string, usar?: FotoCatalogo) => {
+    hechas.current.add(usar?.vista ?? original);
+    if (usar) cambiarFotos((antes) => antes.map((f) => (f.vista === original ? usar : f)));
+    setMejoradas(({ [original]: _, ...resto }) => resto);
   };
 
   const alternarMedida = (nombre: string) => {
@@ -153,7 +164,10 @@ function Editor({ producto, soloVer, onVolver }: { producto: Product; soloVer: b
         return `nueva:${nuevas++}`;
       });
       envio.append('datos', JSON.stringify({ descripcion, medidas, fotos: direcciones }));
-      cargar(await pedir(producto.id, { method: 'PUT', body: envio }));
+      const guardado = await pedir(producto.id, { method: 'PUT', body: envio });
+      // Al guardarse, la foto cambia de dirección, pero sigue siendo una ya revisada.
+      fotos.forEach((f, i) => { if (hechas.current.has(f.vista)) hechas.current.add(guardado.fotos[i]); });
+      cargar(guardado);
       setAviso('Catálogo guardado');
     } catch (e) { setError(mensaje(e)); }
     setOcupado('');
@@ -174,7 +188,7 @@ function Editor({ producto, soloVer, onVolver }: { producto: Product; soloVer: b
   );
   if (!catalogo) return <>{volver}{error ? <p role="alert" className="text-rose-700">{error}</p> : <Empty>Abriendo el catálogo…</Empty>}</>;
 
-  const { ia, elegido, datos, negocio, disponibles } = catalogo;
+  const { ia, datos, negocio, disponibles } = catalogo;
   const hojas = hojasDe({ producto, negocio, datos, descripcion, medidas, fotos: fotos.map((f) => f.vista) });
   const tiene = (id: string) => hojas.some((h) => h.id.startsWith(id));
   const faltan = [
@@ -184,7 +198,9 @@ function Editor({ producto, soloVer, onVolver }: { producto: Product; soloVer: b
     !tiene('redes') && 'Redes sociales: el administrador las llena en Ajustes.',
   ].filter(Boolean) as string[];
   const porAgregar = disponibles.filter((d) => !fotos.some((f) => f.vista === d));
-  const puedeMejorar = ia.conectada && elegido && ia.restantes > 0;
+  const puedeMejorar = ia.conectada && ia.restantes > 0;
+  // Las que ya se mejoraron se quedan fuera: repetirlas tarda y, con una IA de pago, cuesta.
+  const porMejorar = fotos.filter((f) => !mejoradas[f.vista] && !hechas.current.has(f.vista)).slice(0, ia.restantes);
 
   return (
     <div>
@@ -213,16 +229,16 @@ function Editor({ producto, soloVer, onVolver }: { producto: Product; soloVer: b
                     <Photo src={f.vista} alt={`Foto ${i + 1}`} className="w-16 h-16" />
                     <button type="button" onClick={() => mover(i, -1)} disabled={!!ocupado || i === 0} aria-label={`Subir foto ${i + 1}`} className="w-10 h-11 flex items-center justify-center disabled:text-zinc-300"><ArrowUp className="w-4 h-4" /></button>
                     <button type="button" onClick={() => mover(i, 1)} disabled={!!ocupado || i === fotos.length - 1} aria-label={`Bajar foto ${i + 1}`} className="w-10 h-11 flex items-center justify-center disabled:text-zinc-300"><ArrowDown className="w-4 h-4" /></button>
-                    {puedeMejorar && <button type="button" onClick={() => mejorar(i)} disabled={!!ocupado} aria-label={`Mejorar foto ${i + 1} con IA`} className={`${botonLinea} !px-4`}>
-                      {ocupado === `foto-${i}` ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}{ocupado === `foto-${i}` ? 'Mejorando' : 'Mejorar'}
+                    {puedeMejorar && <button type="button" onClick={() => mejorar([f])} disabled={!!ocupado} aria-label={`Mejorar foto ${i + 1} con IA`} className={`${botonLinea} !px-4`}>
+                      {ocupado === f.vista ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}{ocupado === f.vista ? 'Mejorando' : 'Mejorar'}
                     </button>}
                     <button type="button" onClick={() => cambiarFotos((a) => a.filter((_, n) => n !== i))} disabled={!!ocupado} aria-label={`Quitar foto ${i + 1}`} className="w-10 h-11 ml-auto flex items-center justify-center"><X className="w-4 h-4" /></button>
                   </div>
-                  {comparar?.i === i && (
+                  {mejoradas[f.vista] && (
                     <div className="mt-3 rounded-2xl border border-zinc-200 p-3">
                       <p className="text-sm text-zinc-600 mb-2">Compara. Si la IA cambió algo del producto, deja la original.</p>
                       <div className="grid grid-cols-2 gap-3">
-                        {([['Dejar original', f, () => setComparar(null)], ['Usar mejorada', comparar.nueva, () => cambiarFotos((a) => a.map((x, n) => (n === i ? comparar.nueva : x)))]] as const).map(([rotulo, foto, usar]) => (
+                        {([['Dejar original', f, () => decidir(f.vista)], ['Usar mejorada', mejoradas[f.vista], () => decidir(f.vista, mejoradas[f.vista])]] as const).map(([rotulo, foto, usar]) => (
                           <button key={rotulo} type="button" onClick={usar} className="rounded-xl border border-zinc-300 overflow-hidden text-sm">
                             <img src={foto.vista} alt="" className="w-full aspect-square object-contain bg-white" /><span className="block py-3">{rotulo}</span>
                           </button>
@@ -246,13 +262,20 @@ function Editor({ producto, soloVer, onVolver }: { producto: Product; soloVer: b
                 ))}
               </div>
             )}
-            <p className="text-sm text-zinc-500 mt-3">
+            <div className="mt-5 rounded-2xl bg-zinc-100 p-4">
+            <h3 className="font-semibold mb-2">Mejorar fotos con IA</h3>
+            {ia.conectada && <button type="button" onClick={() => mejorar(porMejorar)} disabled={!!ocupado || porMejorar.length === 0} className={`${botonPrincipal} w-full`}>
+              {avance && ocupado && ocupado !== 'guardar' ? <Loader2 className="w-5 h-5 animate-spin" /> : <Sparkles className="w-5 h-5" />}
+              {avance && ocupado && ocupado !== 'guardar' ? `Mejorando foto${avance}` : Object.keys(mejoradas).length > 0 && porMejorar.length === 0 ? 'Compara y elige arriba'
+                : porMejorar.length === 0 ? 'Fotos ya revisadas' : `Mejorar ${porMejorar.length === 1 ? '1 foto' : `${porMejorar.length} fotos`}`}
+            </button>}
+            <p className="text-sm text-zinc-600 mt-2">
               {!ia.conectada ? 'La mejora de fotos con IA todavía no está conectada.'
-                : !elegido ? 'Para mejorar las fotos con IA, el administrador debe elegir antes este producto en Productos.'
                 : ia.restantes === 0 ? 'Ya se usaron las mejoras de hoy.'
-                : ia.enEsteEquipo ? 'La IA gratuita de este equipo tarda unos 2 minutos por foto.'
-                : `Al mejorarla, la foto se envía a ${ia.nombre}.`}
+                : ia.enEsteEquipo ? 'Mejora la luz y el fondo. Tarda unos 2 minutos por foto: no cierres esta página. Después comparas y eliges.'
+                : `Mejora la luz y el fondo. Las fotos se envían a ${ia.nombre}. Después comparas y eliges.`}
             </p>
+            </div>
           </section>
 
           <section aria-label="Descripción">

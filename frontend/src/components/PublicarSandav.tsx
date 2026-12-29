@@ -77,10 +77,10 @@ async function mejoraDeEjemplo(foto: Blob): Promise<Blob> {
     lienzo.toBlob((b) => (b ? listo(b) : fallo(new Error('No se pudo preparar el ejemplo.'))), 'image/jpeg', 0.88));
 }
 
-export async function mejorarConIa(productId: string, foto: Blob): Promise<Blob> {
+export async function mejorarConIa(ruta: string, foto: Blob): Promise<Blob> {
   const datos = new FormData();
   datos.append('foto', foto, 'foto.jpg');
-  const res = await fetch(`/api/publicaciones/${productId}/mejorar`, {
+  const res = await fetch(`/api/${ruta}/mejorar`, {
     method: 'POST', body: datos, headers: { Authorization: `Bearer ${localStorage.getItem('sandav_token')}` },
   });
   if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'No se pudo mejorar la foto.');
@@ -214,7 +214,7 @@ function Catalogo({ producto, negocio, ia, publicacion, onCerrar, onCambio }: {
           real = abrir(await res.blob());
         }
         const { foto, vista } = real;
-        const mejorada = abrir(await (ia.conectada ? mejorarConIa(producto.id, foto) : mejoraDeEjemplo(foto)));
+        const mejorada = abrir(await (ia.conectada ? mejorarConIa(`publicaciones/${producto.id}`, foto) : mejoraDeEjemplo(foto)));
         setNuevas((n) => ({ ...n, [id]: { foto, vista, mejorada, usarMejorada: true } }));
         setPaso('comparar');
       }

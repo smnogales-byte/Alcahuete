@@ -16,7 +16,9 @@ import {
   recibirComprobante,
   verComprobante,
 } from "../controllers/payments.controller";
-import { mejorarFoto, publicacionesController, recibirFotos, recibirFotosCatalogo, recibirUnaFoto, verFoto } from "../controllers/publicaciones.controller";
+import { catalogoService } from "../services/catalogo.service";
+import { publicacionService } from "../services/publicacion.service";
+import { mejorarFotoCon, publicacionesController, recibirFotos, recibirFotosCatalogo, recibirUnaFoto, verFoto } from "../controllers/publicaciones.controller";
 import { catalogosController } from "../controllers/catalogos.controller";
 import { settingsController } from "../controllers/settings.controller";
 import { solicitudesController } from "../controllers/solicitudes.controller";
@@ -109,14 +111,14 @@ router.delete("/products/:id", authMiddleware, requireRole("admin"), productsCon
 router.get("/publicaciones/fotos/:archivo", verFoto);
 router.get("/publicaciones", authMiddleware, requireRole("admin"), publicacionesController.list);
 router.post("/publicaciones/:productId/elegir", authMiddleware, requireRole("admin"), publicacionesController.elegir);
-// Ventas también la usa para el catálogo, solo con los productos que eligió el administrador.
-router.post("/publicaciones/:productId/mejorar", authMiddleware, requireRole("admin", "ventas"), recibirUnaFoto, volverAlNegocio, mejorarFoto);
+router.post("/publicaciones/:productId/mejorar", authMiddleware, requireRole("admin"), recibirUnaFoto, volverAlNegocio, mejorarFotoCon((id) => publicacionService.exigirElegido(id)));
 router.put("/publicaciones/:productId", authMiddleware, requireRole("admin"), recibirFotos, volverAlNegocio, publicacionesController.enviar);
 router.delete("/publicaciones/:productId", authMiddleware, requireRole("admin"), publicacionesController.retirar);
 
 // ── Catálogo de un producto (lo hace Ventas, el administrador lo ve) ──
 router.get("/catalogos/:productId", authMiddleware, requireRole("admin", "ventas"), catalogosController.ver);
 router.put("/catalogos/:productId", authMiddleware, requireRole("ventas"), recibirFotosCatalogo, volverAlNegocio, catalogosController.guardar);
+router.post("/catalogos/:productId/mejorar", authMiddleware, requireRole("ventas"), recibirUnaFoto, volverAlNegocio, mejorarFotoCon((id) => catalogoService.exigirProducto(id)));
 
 // ── Ventas ──────────────────────────────────────────────────
 router.get("/sales", authMiddleware, salesController.list);

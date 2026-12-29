@@ -23,7 +23,7 @@ Nada se inventa ni se copia de otro negocio. La IA solo mejora fotos, y una pers
 
 ## Límites
 
-- El catálogo no ocupa publicaciones de Sandav. Mejorar fotos con IA sí: solo con los productos que eligió el administrador, y dentro del tope diario.
+- El catálogo no ocupa publicaciones de Sandav. Mejorar fotos con IA sirve con cualquier producto, hasta el tope diario del negocio (`MEJORAS_POR_DIA`).
 - Hasta 8 fotos por catálogo. Solo se aceptan las del producto o las que se suben.
 - `PUT /api/catalogos/:productId` es solo de `ventas`. `GET` es de `ventas` y `admin`.
 
