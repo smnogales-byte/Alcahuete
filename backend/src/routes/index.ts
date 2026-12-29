@@ -116,6 +116,7 @@ router.put("/publicaciones/:productId", authMiddleware, requireRole("admin"), re
 router.delete("/publicaciones/:productId", authMiddleware, requireRole("admin"), publicacionesController.retirar);
 
 // ── Catálogo de un producto (lo hace Ventas, el administrador lo ve) ──
+router.get("/catalogos", authMiddleware, requireRole("admin", "ventas"), catalogosController.verCategoria);
 router.get("/catalogos/:productId", authMiddleware, requireRole("admin", "ventas"), catalogosController.ver);
 router.put("/catalogos/:productId", authMiddleware, requireRole("ventas"), recibirFotosCatalogo, volverAlNegocio, catalogosController.guardar);
 router.post("/catalogos/:productId/mejorar", authMiddleware, requireRole("ventas"), recibirUnaFoto, volverAlNegocio, mejorarFotoCon((id) => catalogoService.exigirProducto(id)));

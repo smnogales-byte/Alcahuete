@@ -7,8 +7,10 @@ import { botonLinea, botonPrincipal } from '@/components/CrearClave';
 import { cupoDeFotos, mejorarConIa, mensaje, prepararFoto, type Ia } from '@/components/PublicarSandav';
 import type { Product, Variant } from '@/lib/types';
 import { datoDe, ordenarTallas } from '@/lib/variantes';
-import { completar, ESTILOS, fondosDe, MODOS, TRAMAS, type Diseno } from './DisenoCatalogo';
-import { hojasDe, normal, tonoDe, valoresDe, VerHoja, type Hoja, type Medidas } from './HojasCatalogo';
+import { CatalogoCategoria } from './CatalogoCategoria';
+import { completar, MODOS, type Diseno } from './DisenoCatalogo';
+import { cuantos, ElegirDiseno, imprimirComo, pastilla } from './ElegirDiseno';
+import { hojasDe, normal, tonoDe, valoresDe, VerHoja, type Medidas } from './HojasCatalogo';
 import { Empty, PAGE_SIZE, Photo, SearchBar, ShowMore } from './VentasMovil';
 
 interface FotoGuardada { direccion: string; color: string }
@@ -26,8 +28,6 @@ const PRINCIPALES = 3;
 const MEDIDAS = ['Largo', 'Pecho', 'Cintura', 'Cadera', 'Manga', 'Ancho', 'Alto'];
 const campo = 'w-full rounded-2xl bg-zinc-100 px-4 outline-none focus-visible:outline-2 focus-visible:outline-zinc-900';
 
-const pastilla = (elegida: boolean) => `h-10 px-4 rounded-full border text-sm ${elegida ? 'border-foreground font-semibold' : 'border-zinc-300 text-zinc-600'}`;
-const cuantos = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
 /** "Camisas, 3 colores, 9 fotos" */
 const resumen = (p: Product, fotos: number) => {
   const colores = valoresDe(p, 'Color').length;
@@ -47,9 +47,12 @@ export default function Catalogos({ products, imagesOf, soloVer }: { products: P
   const [categoria, setCategoria] = useState('');
   const [limite, setLimite] = useState(PAGE_SIZE);
   const [abierto, setAbierto] = useState<Product | null>(null);
+  const [juntos, setJuntos] = useState('');
   if (abierto) return <Editor producto={abierto} soloVer={soloVer} onVolver={() => setAbierto(null)} />;
+  if (juntos) return <CatalogoCategoria categoria={juntos} products={products} onVolver={() => setJuntos('')} />;
 
   const categorias = [...new Set(products.map((p) => p.categoria).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
+  const elegida = categoria || (categorias.length === 1 ? categorias[0] : '');
   const texto = busqueda.trim().toLowerCase();
   const visibles = products.filter((p) => (!categoria || p.categoria === categoria) && (!texto || `${p.nombre} ${p.codigoBase} ${p.categoria}`.toLowerCase().includes(texto)));
   return (
@@ -58,6 +61,9 @@ export default function Catalogos({ products, imagesOf, soloVer }: { products: P
       {categorias.length > 1 && <div className="flex flex-wrap gap-2 mt-3" role="group" aria-label="Categoría">
         {['', ...categorias].map((c) => <button key={c} type="button" aria-pressed={categoria === c} onClick={() => setCategoria(c)} className={pastilla(categoria === c)}>{c || 'Todas'}</button>)}
       </div>}
+      {elegida
+        ? <button type="button" onClick={() => setJuntos(elegida)} className={`${botonPrincipal} mt-4`}>Catálogo de toda la categoría {elegida}</button>
+        : categorias.length > 1 && <p className="text-sm text-zinc-500 mt-3">Elige una categoría para juntar todos sus productos en un solo catálogo.</p>}
       <ul className="grid xl:grid-cols-2 gap-x-10 mt-2">
         {visibles.slice(0, limite).map((p) => (
           <li key={p.id} className="flex items-center gap-4 py-4 border-b border-zinc-200">
@@ -198,14 +204,6 @@ function Editor({ producto, soloVer, onVolver }: { producto: Product; soloVer: b
     setOcupado('');
   };
 
-  const imprimir = () => {
-    const titulo = document.title;
-    // Es el nombre que propone el equipo al guardar el PDF.
-    document.title = `Catálogo ${producto.nombre}`;
-    window.addEventListener('afterprint', () => { document.title = titulo; }, { once: true });
-    window.print();
-  };
-
   const volver = (
     <button type="button" onClick={() => { if (!cambio || confirm('Hay cambios sin guardar. ¿Salir de todos modos?')) onVolver(); }} disabled={!!ocupado} className="inline-flex items-center gap-2 h-11 pr-4">
       <ArrowLeft className="w-5 h-5" />Volver a los productos
@@ -240,7 +238,7 @@ function Editor({ producto, soloVer, onVolver }: { producto: Product; soloVer: b
       <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
         <h2 className="text-lg font-semibold">Catálogo de {producto.nombre}</h2>
         <div className="flex flex-wrap gap-3">
-          <button type="button" onClick={imprimir} disabled={hojas.length === 0} className={`${botonLinea} !h-12`}>Descargar PDF o imprimir</button>
+          <button type="button" onClick={() => imprimirComo(`Catálogo ${producto.nombre}`)} disabled={hojas.length === 0} className={`${botonLinea} !h-12`}>Descargar PDF o imprimir</button>
           {!soloVer && <button type="button" onClick={guardar} disabled={!!ocupado || fotos.length === 0 || (!cambio && catalogo.guardado)} className={botonPrincipal}>
             {ocupado === 'guardar' && <Loader2 className="w-5 h-5 animate-spin" />}Guardar catálogo
           </button>}
@@ -366,37 +364,5 @@ function Editor({ producto, soloVer, onVolver }: { producto: Product; soloVer: b
       </div>
       {createPortal(<div className="catalogo-papel" aria-hidden="true">{hojas.map((h) => <VerHoja key={h.id} hoja={h} diseno={diseno} tono={tono} />)}</div>, document.body)}
     </div>
-  );
-}
-
-/** Cada estilo se muestra con la portada de este producto, tal como va a salir. */
-function ElegirDiseno({ portada, diseno, tono, onCambio }: { portada: Hoja; diseno: Diseno; tono?: string; onCambio: (d: Diseno) => void }) {
-  const fondos = fondosDe(tono);
-  const boton = (elegido: boolean) => `rounded-2xl border p-2 text-sm ${elegido ? 'border-foreground outline outline-1 outline-foreground font-semibold' : 'border-zinc-300 text-zinc-600'}`;
-  return (
-    <section aria-label="Diseño">
-      <h3 className="font-semibold mb-3">Estilo</h3>
-      <div className="grid grid-cols-4 gap-2">
-        {Object.entries(ESTILOS).map(([estilo, nombre]) => (
-          <button key={estilo} type="button" aria-label={`Estilo ${nombre}`} aria-pressed={diseno.estilo === estilo} onClick={() => onCambio({ ...diseno, estilo })} className={`${boton(diseno.estilo === estilo)} !px-1.5 !text-xs`}>
-            <span aria-hidden="true" className="block border border-zinc-200 mb-1.5"><VerHoja hoja={portada} diseno={{ ...diseno, estilo }} tono={tono} /></span>{nombre}
-          </button>
-        ))}
-      </div>
-      <h3 className="font-semibold mt-5 mb-3">Fondo</h3>
-      <div className="grid grid-cols-4 gap-2">
-        {Object.entries(fondos).map(([fondo, { nombre, papel, banda, oscuro }]) => (
-          <button key={fondo} type="button" aria-label={`Fondo ${nombre}`} aria-pressed={diseno.fondo === fondo} onClick={() => onCambio({ ...diseno, fondo })} className={`${boton(diseno.fondo === fondo)} !px-1.5 !text-xs`}>
-            <span className="flex h-7 rounded-lg overflow-hidden border border-zinc-200 mb-1.5">{[oscuro, banda, papel].map((c) => <span key={c} className="flex-1" style={{ background: c }} />)}</span>{nombre}
-          </button>
-        ))}
-      </div>
-      <div className="flex flex-wrap gap-2 mt-3" role="group" aria-label="Dibujo del fondo">
-        {Object.entries(TRAMAS).map(([trama, nombre]) => (
-          <button key={trama} type="button" aria-pressed={diseno.trama === trama} onClick={() => onCambio({ ...diseno, trama })}
-            className={pastilla(diseno.trama === trama)}>{nombre}</button>
-        ))}
-      </div>
-    </section>
   );
 }

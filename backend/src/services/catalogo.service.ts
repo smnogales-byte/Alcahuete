@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { prisma } from "../config/database";
 import { negocioActual } from "../config/contexto";
 import { AuthPayload } from "../middleware/auth";
@@ -54,12 +55,11 @@ const leerDiseno = (valor: any) => Object.fromEntries(
   ["estilo", "fondo", "trama", "modo"].map((clave) => [clave, valor?.[clave]]).filter(([, nombre]) => /^[a-z]{1,20}$/.test(String(nombre ?? "")))
 );
 
-const buscar = async (productId: string) => {
-  const producto = await prisma.product.findUnique({
-    where: { id: productId },
-    include: { catalogo: true, publicacion: true, variants: { select: { imagenUrl: true, color: true, attributes: true }, orderBy: { sku: "asc" } } },
-  });
-  if (!producto) throw falla("Producto no encontrado", 404);
+const conFotos = {
+  catalogo: true, publicacion: true, variants: { select: { imagenUrl: true, color: true, attributes: true }, orderBy: { sku: "asc" } },
+} satisfies Prisma.ProductInclude;
+
+function fotosDe(producto: Prisma.ProductGetPayload<{ include: typeof conFotos }>) {
   const publicadas = lista(producto.publicacion?.fotos) as { direccion: string; original?: string }[];
   // Una foto repetida en varias tallas sale una vez. Si la comparten varios colores, no es de ninguno.
   const colores = new Map<string, Set<string>>();
@@ -74,20 +74,32 @@ const buscar = async (productId: string) => {
   });
   const guardadas = lista(producto.catalogo?.fotos).map(leerFoto)
     .map((f) => ({ ...f, color: f.color || delProducto.find((d) => d.direccion === f.direccion)?.color || "" }));
-  return { producto, publicadas, delProducto, disponibles: [...colores.keys()], guardadas };
+  return { publicadas, delProducto, disponibles: [...colores.keys()], guardadas };
+}
+
+const buscar = async (productId: string) => {
+  const producto = await prisma.product.findUnique({ where: { id: productId }, include: conFotos });
+  if (!producto) throw falla("Producto no encontrado", 404);
+  return { producto, ...fotosDe(producto) };
+};
+
+const delNegocio = async () => {
+  const [negocio, ajustes] = await Promise.all([
+    negocioService.exigir(negocioActual().negocioId),
+    prisma.setting.findMany({ where: { key: { startsWith: "catalogo_" } } }),
+  ]);
+  return { negocio: negocio.nombre, datos: Object.fromEntries(ajustes.map((a) => [a.key.replace("catalogo_", ""), a.value.trim()])) };
 };
 
 export const catalogoService = {
   async ver(productId: string) {
-    const [{ producto, delProducto, guardadas }, negocio, ajustes, ia] = await Promise.all([
+    const [{ producto, delProducto, guardadas }, negocio, ia] = await Promise.all([
       buscar(productId),
-      negocioService.exigir(negocioActual().negocioId),
-      prisma.setting.findMany({ where: { key: { startsWith: "catalogo_" } } }),
+      delNegocio(),
       mejoraFotosService.estado(),
     ]);
     return {
-      negocio: negocio.nombre,
-      datos: Object.fromEntries(ajustes.map((a) => [a.key.replace("catalogo_", ""), a.value.trim()])),
+      ...negocio,
       ia,
       delProducto,
       guardado: !!producto.catalogo,
@@ -95,6 +107,21 @@ export const catalogoService = {
       medidas: (producto.catalogo?.medidas ?? { nombres: [], filas: [] }) as unknown as Medidas,
       diseno: producto.catalogo?.diseno ?? {},
       fotos: guardadas,
+    };
+  },
+
+  /** Todos los productos de una categoría. Solo lee: si un producto ya tiene su catálogo, usa las fotos elegidas ahí. */
+  async verCategoria(categoria: string) {
+    const [productos, negocio] = await Promise.all([
+      prisma.product.findMany({ where: { categoria }, include: conFotos, orderBy: { nombre: "asc" } }),
+      delNegocio(),
+    ]);
+    return {
+      ...negocio,
+      productos: productos.map((producto) => {
+        const { guardadas, delProducto } = fotosDe(producto);
+        return { id: producto.id, fotos: guardadas.length > 0 ? guardadas : delProducto };
+      }),
     };
   },
 

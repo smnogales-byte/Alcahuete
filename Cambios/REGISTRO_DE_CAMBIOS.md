@@ -18,6 +18,7 @@
 - Los datos de pago, envío y redes los escribe el administrador de cada negocio en Ajustes.
 - Se puede hacer con cualquier producto y no ocupa publicaciones de Sandav. "Mejorar fotos con IA" también sirve con cualquier producto.
 - El super administrador autoriza cuántas fotos con IA puede mejorar cada negocio, en total y no por día. Los negocios que ya existían empiezan con 30 y los nuevos, con 3.
+- Catálogo de una categoría completa en Catálogos: una página por producto o seis por página. Solo lee lo guardado.
 - El catálogo trae solo todas las fotos del producto, agrupadas por color. Ventas elige entre todas las fotos o tres principales y los colores.
 - Lista de Catálogos con filtro por categoría, colores y fotos de cada producto.
 - Ventas elige el estilo del catálogo (cuatro), el fondo (seis y el color del producto) y su dibujo (liso, líneas o puntos).

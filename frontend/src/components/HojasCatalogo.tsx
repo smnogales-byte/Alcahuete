@@ -126,6 +126,39 @@ function enHojas<T>(partes: readonly T[], alto: (parte: T) => number): T[][] {
 
 export interface Hoja { id: string; nombre: string; clase: string; cuerpo: ReactNode }
 
+/** La palabra más larga debe caber en el marco del título. */
+const letraTitulo = (titulo: string) => Math.min(9, 74 / Math.max(...titulo.split(/\s+/).map((p) => p.length)));
+
+const portadaDe = (foto: string, alt: string, marca: string): Hoja => ({ id: 'portada', nombre: 'Portada', clase: 'h-portada', cuerpo: <>
+  <div className="marco"><img src={foto} alt={alt} /></div>
+  <p className="marca letra" style={{ '--escala': Math.min(1, Math.sqrt(22 / marca.length)) } as CSSProperties}><span>{marca}</span></p>
+</> });
+
+const tituloDe = (foto: string, titulo: string, detalle: string): Hoja => ({ id: 'titulo', nombre: 'Título', clase: 'h-titulo', cuerpo: <>
+  <img src={foto} alt="" />
+  <div className="cuadro"><h3 style={{ '--letra': `${letraTitulo(titulo)}cqw` } as CSSProperties}>{titulo}</h3>{detalle && <p>{detalle}</p>}</div>
+</> });
+
+/** Pagos y redes, con lo que el administrador escribió en Ajustes. */
+function finales(datos: Record<string, string>): Hoja[] {
+  const hojas: Hoja[] = enHojas(PAGOS.filter(([clave]) => datos[clave]), ([clave]) => 4 + renglones(datos[clave])).map((pagos, i) => ({ id: `pagos-${i}`, nombre: 'Evita estafas', clase: 'h-lista h-pagos', cuerpo: <>
+    <h3>Evita estafas</h3>
+    {pagos.map(([clave, titulo]) => <section key={clave}><h4>{titulo}</h4><p>{datos[clave]}</p></section>)}
+  </> }));
+  const redes = REDES.filter(([clave]) => datos[clave]);
+  if (redes.length > 0) hojas.push({ id: 'redes', nombre: 'Redes sociales', clase: 'h-redes', cuerpo: <div className="marco">
+    <h3>Síguenos en redes sociales</h3>
+    {redes.map(([clave, red]) => <p key={clave}><b>{red}</b><span className="letra">{datos[clave]}</span></p>)}
+  </div> });
+  return hojas;
+}
+
+const tallasDe = (producto: Product) => ordenarTallas(valoresDe(producto, 'Talla'));
+const fichaDe = (producto: Product) => [
+  ['Material', producto.tela], ['Para', producto.genero],
+  ...columnasDe([producto]).filter((c) => normal(c) !== 'color').map((c) => [c, (normal(c) === 'talla' ? tallasDe(producto) : valoresDe(producto, c)).join(', ')]),
+].filter(([, valor]) => valor) as [string, string][];
+
 /** Las páginas que se pueden armar con lo registrado. Lo que falta no se inventa: su página no sale. */
 export function hojasDe({ producto, negocio, datos, descripcion, medidas, fotos: conColor, modo }: ContenidoCatalogo): Hoja[] {
   if (conColor.length === 0) return [];
@@ -133,27 +166,11 @@ export function hojasDe({ producto, negocio, datos, descripcion, medidas, fotos:
   const foto = (i: number) => fotos[i % fotos.length];
   const colores = valoresDe(producto, 'Color');
   const fotoDeColor = (color: string) => conColor.find((f) => normal(f.color) === normal(color))?.src;
-  const marca = datos.marca || negocio;
   const { nombre } = producto;
-  // La palabra más larga debe caber en el marco del título.
-  const letraTitulo = Math.min(9, 74 / Math.max(...nombre.split(/\s+/).map((p) => p.length)));
-  const hojas: Hoja[] = [];
+  const hojas: Hoja[] = [portadaDe(foto(0), nombre, datos.marca || negocio), tituloDe(foto(1), nombre, producto.categoria)];
   const agregar = (id: string, titulo: string, clase: string, cuerpo: ReactNode) => hojas.push({ id, nombre: titulo, clase, cuerpo });
 
-  agregar('portada', 'Portada', 'h-portada', <>
-    <div className="marco"><img src={foto(0)} alt={nombre} /></div>
-    <p className="marca letra" style={{ '--escala': Math.min(1, Math.sqrt(22 / marca.length)) } as CSSProperties}><span>{marca}</span></p>
-  </>);
-
-  agregar('titulo', 'Título', 'h-titulo', <>
-    <img src={foto(1)} alt="" />
-    <div className="cuadro"><h3 style={{ '--letra': `${letraTitulo}cqw` } as CSSProperties}>{nombre}</h3>{producto.categoria && <p>{producto.categoria}</p>}</div>
-  </>);
-
-  const ficha = [
-    ['Material', producto.tela], ['Para', producto.genero],
-    ...columnasDe([producto]).filter((c) => normal(c) !== 'color').map((c) => [c, (normal(c) === 'talla' ? ordenarTallas(valoresDe(producto, c)) : valoresDe(producto, c)).join(', ')]),
-  ].filter(([, valor]) => valor) as [string, string][];
+  const ficha = fichaDe(producto);
   // Con menos de tres fotos no se repite la misma: se deja el bloque gris.
   agregar('detalles', 'Detalles', 'h-detalles', <>
     <div className="gris a" /><div className="gris b" />
@@ -210,18 +227,56 @@ export function hojasDe({ producto, negocio, datos, descripcion, medidas, fotos:
     })}</ul>
   </>));
 
-  enHojas(PAGOS.filter(([clave]) => datos[clave]), ([clave]) => 4 + renglones(datos[clave])).forEach((pagos, i) => agregar(`pagos-${i}`, 'Evita estafas', 'h-lista h-pagos', <>
-    <h3>Evita estafas</h3>
-    {pagos.map(([clave, titulo]) => <section key={clave}><h4>{titulo}</h4><p>{datos[clave]}</p></section>)}
-  </>));
+  return [...hojas, ...finales(datos)];
+}
 
-  const redes = REDES.filter(([clave]) => datos[clave]);
-  if (redes.length > 0) agregar('redes', 'Redes sociales', 'h-redes', <div className="marco">
-    <h3>Síguenos en redes sociales</h3>
-    {redes.map(([clave, red]) => <p key={clave}><b>{red}</b><span className="letra">{datos[clave]}</span></p>)}
-  </div>);
+/* ── Una categoría ───────────────────────────────────────── */
 
-  return hojas;
+export interface ProductoConFotos { producto: Product; fotos: FotoDeColor[] }
+const PRODUCTOS_POR_HOJA = 6;
+const COLORES_POR_PRODUCTO = 10;
+
+/** Varios productos en un solo catálogo. El primero da la portada. Los que no tienen fotos no salen. */
+export function hojasDeCategoria({ categoria, productos, negocio, datos, forma }: { categoria: string; productos: ProductoConFotos[]; negocio: string; datos: Record<string, string>; forma: string }): Hoja[] {
+  const lista = productos.filter((p) => p.fotos.length > 0);
+  if (lista.length === 0) return [];
+  const [primero, segundo = primero] = lista;
+  const cuerpo: Hoja[] = forma === 'juntos'
+    ? enPartes(lista, PRODUCTOS_POR_HOJA).map((parte, i) => {
+      const columnas = parte.length === 1 ? 1 : 2;
+      return { id: `productos-${i}`, nombre: 'Productos', clase: 'h-lista h-galeria h-juntos', cuerpo: <>
+        <h3>{categoria}</h3>
+        <ul style={{ gridTemplateColumns: `repeat(${columnas}, 1fr)`, gridTemplateRows: `repeat(${Math.ceil(parte.length / columnas)}, minmax(0, 1fr))` }}>
+          {parte.map(({ producto, fotos }) => {
+            const colores = valoresDe(producto, 'Color');
+            const tallas = tallasDe(producto);
+            const pie = [colores.length > 1 ? `${colores.length} colores` : colores[0], tallas.length > 0 && `${tallas.length === 1 ? 'Talla' : 'Tallas'} ${tallas.join(', ')}`].filter(Boolean).join(' · ');
+            return <li key={producto.id}><span className="muestra"><img src={fotos[0].src} alt="" /></span><span className="letra">{producto.nombre}</span>{pie && <span className="pie">{pie}</span>}</li>;
+          })}
+        </ul>
+      </> };
+    })
+    : lista.map(({ producto, fotos }) => {
+      const colores = valoresDe(producto, 'Color');
+      const conFoto = colores.flatMap((color) => { const suya = fotos.find((f) => normal(f.color) === normal(color)); return suya ? [{ src: suya.src, color }] : []; });
+      // Con un solo color se muestran sus otras vistas.
+      const chicas = conFoto.length > 1 ? conFoto.slice(0, COLORES_POR_PRODUCTO) : fotos.slice(1).filter((f) => normal(f.color) === normal(fotos[0].color)).slice(0, 3).map((f) => ({ ...f, color: '' }));
+      const ficha = [...(colores.length > 0 ? [[colores.length === 1 ? 'Color' : 'Colores', colores.join(', ')]] : []), ...fichaDe(producto)].slice(0, 6);
+      return { id: `producto-${producto.id}`, nombre: producto.nombre, clase: 'h-lista h-producto', cuerpo: <>
+        <h3>{producto.nombre}</h3>
+        <div className="grande"><img src={fotos[0].src} alt={producto.nombre} /></div>
+        {chicas.length > 0 && <ul style={{ gridTemplateColumns: `repeat(${chicas.length > 5 ? Math.ceil(chicas.length / 2) : Math.max(2, chicas.length)}, 1fr)` }}>
+          {chicas.map((f) => <li key={f.src + f.color}><span className="muestra"><img src={f.src} alt="" /></span>{f.color && <span className="letra">{f.color}</span>}</li>)}
+        </ul>}
+        {ficha.length > 0 && <dl>{ficha.map(([dato, valor]) => <div key={dato}><dt>{dato}</dt><dd>{valor}</dd></div>)}</dl>}
+      </> };
+    });
+  return [
+    portadaDe(primero.fotos[0].src, primero.producto.nombre, datos.marca || negocio),
+    tituloDe(segundo.fotos[0].src, categoria, lista.length === 1 ? '1 producto' : `${lista.length} productos`),
+    ...cuerpo,
+    ...finales(datos),
+  ];
 }
 
 export const VerHoja = ({ hoja, diseno, tono }: { hoja: Hoja; diseno: Diseno; tono?: string }) => (
