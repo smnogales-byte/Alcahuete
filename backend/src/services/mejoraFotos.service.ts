@@ -96,6 +96,11 @@ async function pedirMejora(foto: Buffer, tipo: string): Promise<Buffer> {
     // La IA de este equipo tarda más y atiende una foto a la vez.
     signal: AbortSignal.timeout(enEsteEquipo ? 290_000 : 120_000),
   });
+  // El servicio de este equipo explica con 503 qué debe hacer la persona.
+  if (enEsteEquipo && res.status === 503) {
+    const motivo = ((await res.json().catch(() => null)) as any)?.error?.message;
+    if (typeof motivo === "string") throw falla(motivo, 503);
+  }
   if (!res.ok) throw new Error(`El servicio de IA respondió ${res.status}`);
   const imagen = formato.leer(await res.json());
   if (!imagen) throw new Error("El servicio de IA no devolvió una foto");
@@ -136,6 +141,7 @@ export const mejoraFotosService = {
       console.error("Error al mejorar una foto:", e);
       const apagada = e instanceof TypeError;
       await prisma.auditLog.update({ where: { id }, data: { accion: "Falló la mejora de una foto con IA" } }).catch(() => {});
+      if ((e as any)?.status === 503) throw e;
       throw falla(apagada
         ? "La IA no responde. Puede estar apagada. Puedes enviar las fotos originales."
         : "No se pudo mejorar la foto. Puedes enviar la original o intentarlo otra vez.", 502);

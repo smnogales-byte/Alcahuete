@@ -58,13 +58,15 @@ async function editar(foto, instruccion) {
     const [ancho, alto] = await medidas(entrada);
     await ejecutar("/usr/bin/sips", ["-s", "format", "png", entrada, "--out", limpia]);
     // Un proceso por foto: al terminar devuelve toda la memoria al equipo.
-    await ejecutar(
+    const { stdout, stderr } = await ejecutar(
       path.join(carpeta, "entorno/bin/mflux-generate-flux2-edit"),
       ["--model", path.join(carpeta, "modelo"), "--base-model", "flux2-klein-4b", "--image-paths", limpia,
         "--width", ancho, "--height", alto, "--steps", "4", "--seed", "42", "--low-ram",
         "--compute-precision", "float16", "--output", salida, `--prompt=${instruccion}`],
       { env: { ...process.env, HF_HOME: path.join(carpeta, "cache-hf"), HF_HUB_OFFLINE: "1" }, timeout: 10 * 60_000, maxBuffer: 16 * 1024 * 1024 },
     );
+    // Con menos de 5% de batería termina sin error y sin foto.
+    if (/battery below/i.test(stdout + stderr)) throw falla(503, "El equipo tiene muy poca batería. Conéctalo a la corriente y vuelve a intentarlo.");
     await ejecutar("/usr/bin/sips", ["-s", "format", "jpeg", "-s", "formatOptions", "92", salida, "--out", final]);
     return await fs.readFile(final);
   } finally {
