@@ -54,11 +54,13 @@ npm run --silent db:actualizar || {
 set -m
 BACKEND_PID=""
 FRONTEND_PID=""
+IA_PID=""
 cleanup() {
   echo ""
   echo "Deteniendo servidores..."
   [ -n "$BACKEND_PID" ] && kill -TERM -- -"$BACKEND_PID" 2>/dev/null
   [ -n "$FRONTEND_PID" ] && kill -TERM -- -"$FRONTEND_PID" 2>/dev/null
+  [ -n "$IA_PID" ] && kill -TERM -- -"$IA_PID" 2>/dev/null
   wait 2>/dev/null
   exit 0
 }
@@ -73,6 +75,13 @@ BACKEND_PID=$!
 echo "Iniciando frontend en http://localhost:$FRONTEND_PORT ..."
 (cd "$FRONTEND" && npm run dev) &
 FRONTEND_PID=$!
+
+# 3.1 Iniciar la IA gratuita de fotos, si está configurada en backend/.env y no está ya encendida
+if grep -Eq '^IA_LOCAL_CARPETA="?[^"]' "$BACKEND/.env" 2>/dev/null && ! lsof -ti :4300 -sTCP:LISTEN >/dev/null 2>&1; then
+  echo "Iniciando la IA de fotos..."
+  node --env-file="$BACKEND/.env" "$ROOT/ia-local/servidor.mjs" &
+  IA_PID=$!
+fi
 
 # 4. Esperar a que TANTO el backend COMO el frontend estén listos antes de abrir el navegador
 (

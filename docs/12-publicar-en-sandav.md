@@ -60,7 +60,8 @@ y el resto del programa no cambian.
 Para otra IA: si acepta el formato de OpenAI para editar imágenes (`image` y `prompt`, responde `b64_json`), basta
 con cambiar esos datos. Si usa otro, se agrega una función en `FORMATOS`, en `mejoraFotos.service.ts`.
 
-La IA gratuita necesita Mac con chip de Apple y 16 GB de memoria. Se enciende así:
+La IA gratuita necesita Mac con chip de Apple y 16 GB de memoria. Con `IA_LOCAL_CARPETA` en `backend/.env`,
+`Iniciar_Programa.sh` la enciende junto con el programa. También se puede encender aparte:
 
 ```bash
 IA_LOCAL_CARPETA="/ruta/IA de fotos" IA_FOTOS_CLAVE="una-clave-larga" node ia-local/servidor.mjs
