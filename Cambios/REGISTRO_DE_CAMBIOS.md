@@ -4,6 +4,22 @@
 > Cada cambio nuevo se agrega al inicio de la tabla con: fecha, quién lo pidió,
 > qué se hizo, archivos tocados y estado.
 
+## Pendiente de aplicar: escanear con la cámara al facturar
+
+| Campo | Detalle |
+|-------|---------|
+| **Fecha** | 2026-12-29 |
+| **Solicitado por** | ALEJANDRO |
+| **Descripción** | Vender lee QR y códigos de barras con la cámara del equipo y agrega cada producto a la factura. Sin servicios ni conexiones nuevas. |
+
+- El escáner queda abierto para agregar varios productos seguidos. Para otra unidad igual se toca "Agregar otra igual".
+- Avisa en el mismo escáner si el código no existe, si está agotado o si no hay más unidades.
+- La cámara se apaga al cerrar (antes quedaba encendida) y se muestra el motivo si no se puede abrir.
+- En un celular conectado por la red local se toma una foto del código, porque el navegador no permite video sin https.
+- Archivos: `EscanerCamara.tsx`, `leerCodigo.ts`, `VentasDashboard.tsx`.
+
+---
+
 ## Último cambio: 13.5.0 — Catálogo de un producto
 
 | Campo | Detalle |

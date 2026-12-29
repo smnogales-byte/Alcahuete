@@ -1,14 +1,14 @@
 'use client';
 
-import { useState, useMemo, useEffect, useRef } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useSearchParams } from '@/lib/useSearchParams';
 import { useRole } from '@/context/RoleContext';
-import { User, X, Camera } from 'lucide-react';
+import { User, X } from 'lucide-react';
 import { Client, Product, Variant } from '@/lib/types';
-import { BrowserMultiFormatReader } from '@zxing/library';
 import { describirVariante } from '@/lib/variantes';
 import { useIsMobile } from '@/lib/useIsMobile';
 import Catalogos from '@/components/Catalogos';
+import EscanerCamara, { type ResultadoLectura } from '@/components/EscanerCamara';
 import VentasEscritorio from '@/components/VentasEscritorio';
 import VentasMovil from '@/components/VentasMovil';
 
@@ -54,10 +54,6 @@ export default function VentasDashboard() {
   const [allBodegas, setAllBodegas] = useState<{ id: string; nombre: string }[]>([]);
 
   const [cameraModalOpen, setCameraModalOpen] = useState(false);
-  const [cameraError, setCameraError] = useState("");
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const scannerControlsRef = useRef<any>(null);
-  const lastScannedRef = useRef<{ sku: string; time: number } | null>(null);
 
   const fetchSales = () => {
     const token = localStorage.getItem('sandav_token');
@@ -235,56 +231,19 @@ export default function VentasDashboard() {
      }
   };
 
-  const stopCamera = () => {
-     try { scannerControlsRef.current?.stop(); } catch { /* noop */ }
-     scannerControlsRef.current = null;
-     setCameraModalOpen(false);
-     setCameraError("");
+  /** Los avisos salen en el escáner: un alert detendría la cámara entre un producto y otro. */
+  const handleScan = (codigo: string): ResultadoLectura => {
+     const found = findVariantBySku(codigo);
+     if (!found) return { ok: false, mensaje: 'Este código no está en el inventario', detalle: codigo };
+     const { product, variant } = found;
+     const nombre = [product.nombre, describirVariante(variant)].filter(Boolean).join(' · ');
+     const stock = stockOf(variant);
+     const cantidad = (cart.find(c => c.variantId === variant.id)?.cantidad || 0) + 1;
+     if (stock <= 0) return { ok: false, mensaje: 'Agotado en esta bodega', detalle: nombre };
+     if (cantidad > stock) return { ok: false, mensaje: `Solo hay ${stock} y ya están en la factura`, detalle: nombre };
+     addToCart(product, variant, 1, true);
+     return { ok: true, mensaje: nombre, detalle: `${cantidad} en la factura · $${variant.precioVenta.toFixed(2)} cada uno` };
   };
-
-  const handleScanResult = (text: string) => {
-     const now = Date.now();
-     const last = lastScannedRef.current;
-     if (last && last.sku === text && now - last.time < 3000) return;
-     lastScannedRef.current = { sku: text, time: now };
-     const found = findVariantBySku(text);
-     if (found) {
-        addToCart(found.product, found.variant);
-        stopCamera();
-        alert(`✅ ${found.product.nombre} agregado al carrito.`);
-     } else {
-        alert("❌ Producto no encontrado con ese código SKU.");
-     }
-  };
-
-  useEffect(() => {
-     if (!cameraModalOpen) return;
-     let cancelled = false;
-     let controls: any = null;
-     const video = videoRef.current;
-     if (!video) return;
-     const reader = new BrowserMultiFormatReader();
-     (async () => {
-        try {
-           controls = await reader.decodeFromConstraints(
-              { audio: false, video: { facingMode: 'environment' } },
-              video,
-              (result) => { if (!cancelled && result && result.getText()) handleScanResult(result.getText()); }
-           );
-           scannerControlsRef.current = controls;
-        } catch (e: any) {
-           if (!cancelled) {
-              setCameraModalOpen(false);
-              setCameraError((e?.message || e)?.toString() || "No se pudo acceder a la cámara.");
-           }
-        }
-     })();
-     return () => {
-        cancelled = true;
-        try { controls?.stop(); } catch { /* noop */ }
-        scannerControlsRef.current = null;
-     };
-  }, [cameraModalOpen]);
 
   const updateCartQty = (variantId: string, d: number) => {
      setCart(prev => prev.map(c => {
@@ -802,27 +761,7 @@ export default function VentasDashboard() {
                   </div>
                 );
 
-  const cameraPanel = cameraModalOpen && (
-             <div className="mt-4 bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 p-6 shadow-xl animate-in fade-in duration-300">
-               <div className="flex items-center justify-between pb-4 border-b border-zinc-100 dark:border-zinc-800">
-                 <h4 className="font-black text-sm uppercase tracking-wider flex items-center gap-2 text-primary">
-                   <Camera className="w-4 h-4" /> Escanear Código de Barras con Cámara
-                 </h4>
-                 <button onClick={stopCamera} className="p-1.5 text-zinc-400 hover:text-zinc-600 rounded-lg transition-colors">
-                   <X className="w-4 h-4" />
-                 </button>
-               </div>
-               <div className="mt-4 max-w-md mx-auto">
-                 <div className="relative aspect-video bg-zinc-950 rounded-xl overflow-hidden shadow-inner">
-                   <video ref={videoRef} playsInline muted autoPlay className="w-full h-full object-cover" />
-                   <div className="absolute inset-x-6 top-1/2 -translate-y-1/2 h-[2px] bg-primary/90 shadow-[0_0_12px_rgba(146,82,54,0.9)]" />
-                   <p className="absolute bottom-2 inset-x-0 text-center text-[9px] font-black text-white/70 uppercase tracking-widest">Apunta el código de barras a la cámara</p>
-                 </div>
-                 {cameraError && <p className="mt-3 text-xs font-bold text-red-500 text-center">❌ {cameraError}</p>}
-                 <p className="mt-2 text-[11px] font-bold text-zinc-500 text-center">Apunta la etiqueta del producto directamente frente al lente.</p>
-               </div>
-             </div>
-           );
+  const cameraPanel = cameraModalOpen && <EscanerCamara alLeer={handleScan} onClose={() => setCameraModalOpen(false)} />;
 
   // Una sola pantalla para los dos tamaños: girar el celular no debe borrar lo que se está escribiendo.
   if (activeTab === 'catalogos') return <Catalogos products={products} imagesOf={(v) => parseImages(v.imagenUrl)} soloVer={soloVer} />;

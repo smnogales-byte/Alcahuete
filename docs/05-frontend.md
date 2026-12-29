@@ -174,8 +174,9 @@ Terminal POS completa para facturación:
 - **Selección de tipología de cliente** con descuentos dinámicos (0%, 5%, 10%, 15%)
 - **Consumidor Final** no recibe descuento
 - **Búsqueda de productos** por nombre o código
-- **Escáner de código de barras** con cámara del dispositivo usando @zxing/library
-  - Protección anti-doble-lectura de 3 segundos
+- **Escáner de QR y código de barras** (`EscanerCamara`) con la cámara del dispositivo usando @zxing/library
+  - Queda abierto para agregar varios productos; repetir el mismo pide tocar "Agregar otra igual"
+  - Sin https (celular por la red local) el navegador no da video: se toma una foto del código
 - **Cálculo de IVA** configurable (0%, 12%, 15%)
 - **Métodos de pago:** efectivo, transferencia, crédito
 - **Resumen sticky** en desktop, barra inferior expandible en móvil

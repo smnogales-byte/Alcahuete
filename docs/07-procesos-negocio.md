@@ -34,7 +34,7 @@ Este documento describe los flujos de negocio clave de Alcahuete V11: desde una 
    │
    │  Escáner de cámara:
    │  ├── Usa @zxing/library para decodificar
-   │  ├── Protección anti-doble-lectura: 3 segundos
+   │  ├── Queda abierto; el mismo código no se repite solo (botón "Agregar otra igual")
    │  └── Busca variante por SKU en la BD
    │
 3. CÁLCULO DE TOTALES
