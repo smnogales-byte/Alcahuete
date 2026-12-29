@@ -20,6 +20,7 @@ import { catalogoService } from "../services/catalogo.service";
 import { publicacionService } from "../services/publicacion.service";
 import { mejorarFotoCon, publicacionesController, recibirFotos, recibirFotosCatalogo, recibirUnaFoto, verFoto } from "../controllers/publicaciones.controller";
 import { catalogosController } from "../controllers/catalogos.controller";
+import { recibosController } from "../controllers/recibos.controller";
 import { settingsController } from "../controllers/settings.controller";
 import { solicitudesController } from "../controllers/solicitudes.controller";
 import { usersController } from "../controllers/users.controller";
@@ -124,6 +125,9 @@ router.post("/catalogos/:productId/mejorar", authMiddleware, requireRole("ventas
 // ── Ventas ──────────────────────────────────────────────────
 router.get("/sales", authMiddleware, salesController.list);
 router.post("/sales", authMiddleware, requireRole("ventas"), salesController.create);
+// El QR del comprobante. El cliente lo abre sin sesión, con un enlace firmado que solo sirve para esa venta.
+router.get("/sales/:id/recibo", authMiddleware, requireRole("ventas", "admin", "contabilidad"), recibosController.enlace);
+router.get("/recibos/:codigo", recibosController.ver);
 
 // ── Pagos (con subida de comprobante) ───────────────────────
 router.post(

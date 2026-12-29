@@ -4,7 +4,24 @@
 > Cada cambio nuevo se agrega al inicio de la tabla con: fecha, quién lo pidió,
 > qué se hizo, archivos tocados y estado.
 
-## Último cambio: 13.5.0 — Catálogo de un producto
+## Último cambio: 13.7.0 — Comprobante de la factura con código QR
+
+| Campo | Detalle |
+|-------|---------|
+| **Fecha** | 2026-12-29 |
+| **Solicitado por** | ALEJANDRO |
+| **Descripción** | Al emitir una factura aparece un código QR. El cliente lo escanea y ve su comprobante en el celular. |
+
+- Reemplaza el aviso que salía al terminar la venta. También está en Historial de Ventas, en cada factura: **Comprobante con QR**.
+- El comprobante muestra negocio, número, fecha, cliente, productos, descuento, IVA, total, pagos y estado. Se puede guardar en PDF o imprimir.
+- No muestra teléfono, correo, dirección ni costos. De la cédula solo salen los últimos cuatro números.
+- Cada QR abre una sola venta. Si se cambia una letra del enlace, no abre nada.
+- Mientras el programa esté solo en este equipo, el celular del cliente debe estar en el mismo Wi-Fi. Ver `docs/15-comprobante-qr.md`.
+- No cambia la base de datos.
+
+---
+
+## 13.5.0 — Catálogo de un producto
 
 | Campo | Detalle |
 |-------|---------|

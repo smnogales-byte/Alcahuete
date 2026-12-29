@@ -8,6 +8,7 @@ import { Client, Product, Variant } from '@/lib/types';
 import { BrowserMultiFormatReader } from '@zxing/library';
 import { describirVariante } from '@/lib/variantes';
 import { useIsMobile } from '@/lib/useIsMobile';
+import ComprobanteQr, { type VentaCompartida } from '@/components/ComprobanteQr';
 import Catalogos from '@/components/Catalogos';
 import VentasEscritorio from '@/components/VentasEscritorio';
 import VentasMovil from '@/components/VentasMovil';
@@ -105,6 +106,7 @@ export default function VentasDashboard() {
     fetchSales();
   }, [bodegaId]);
 
+  const [comprobante, setComprobante] = useState<VentaCompartida | null>(null);
   const [showCollectionModal, setShowCollectionModal] = useState(false);
   const [selectedSale, setSelectedSale] = useState<any>(null);
   const [newCollection, setNewCollection] = useState({ monto: 0, metodo: 'Transferencia', registradoPor: 'Vendedor' });
@@ -366,7 +368,8 @@ export default function VentasDashboard() {
     });
 
     if (res.ok) {
-       alert('✅ ¡Factura Electrónica Emitida y Stock Descontado Oficialmente!');
+       const sale = await res.json();
+       setComprobante({ id: sale.id, facturaNo: sale.facturaNo, total: sale.total, recienHecha: true });
        setCart([]); 
        setSelectedClient(null);
        fetchSales();
@@ -829,6 +832,7 @@ export default function VentasDashboard() {
 
   const Pantalla = isMobile ? VentasMovil : VentasEscritorio;
   return (
+    <>
     <Pantalla
       tab={activeTab}
       soloVer={soloVer}
@@ -863,10 +867,13 @@ export default function VentasDashboard() {
       openNewClient={() => setNewClientModal(true)}
       openPayment={openPayment}
       openCreditNote={openCreditNote}
+      openComprobante={setComprobante}
       cameraPanel={cameraPanel}
       newClientPanel={newClientPanel}
       paymentPanel={paymentPanel}
       creditNotePanel={creditNotePanel}
     />
+    {comprobante && <ComprobanteQr venta={comprobante} onClose={() => setComprobante(null)} />}
+    </>
   );
 }

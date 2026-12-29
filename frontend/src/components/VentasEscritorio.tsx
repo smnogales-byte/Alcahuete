@@ -71,7 +71,7 @@ function Vender(p: VentasMovilProps) {
   );
 }
 
-function Historial({ sales, soloVer, openPayment, openCreditNote }: VentasMovilProps) {
+function Historial({ sales, soloVer, openPayment, openCreditNote, openComprobante }: VentasMovilProps) {
   const [filter, setFilter] = useState<SaleFilter>('todas');
   const [query, setQuery] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
@@ -127,10 +127,11 @@ function Historial({ sales, soloVer, openPayment, openCreditNote }: VentasMovilP
                             </p>
                           ))}
                         </div>
-                        {!soloVer && <div className="flex gap-3 ml-auto flex-shrink-0">
-                          {s.estado !== 'ANULADO' && <button type="button" onClick={() => openCreditNote(s)} className="h-11 px-6 rounded-full border border-zinc-300 whitespace-nowrap">Nota de crédito</button>}
-                          {s.estado !== 'PAGADO' && <button type="button" onClick={() => openPayment(s, s.total - paid)} className={`${primaryButton} !w-auto h-11 px-6 whitespace-nowrap`}>Registrar pago</button>}
-                        </div>}
+                        <div className="flex gap-3 ml-auto flex-shrink-0">
+                          <button type="button" onClick={() => openComprobante(s)} className="h-11 px-6 rounded-full border border-zinc-300 whitespace-nowrap">Comprobante con QR</button>
+                          {!soloVer && s.estado !== 'ANULADO' && <button type="button" onClick={() => openCreditNote(s)} className="h-11 px-6 rounded-full border border-zinc-300 whitespace-nowrap">Nota de crédito</button>}
+                          {!soloVer && s.estado !== 'PAGADO' && <button type="button" onClick={() => openPayment(s, s.total - paid)} className={`${primaryButton} !w-auto h-11 px-6 whitespace-nowrap`}>Registrar pago</button>}
+                        </div>
                       </div>
                     </td>
                   </tr>

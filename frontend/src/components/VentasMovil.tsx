@@ -47,6 +47,8 @@ export interface VentasMovilProps {
   openNewClient: () => void;
   openPayment: (sale: any, pending: number) => void;
   openCreditNote: (sale: any) => void;
+  /** Muestra el QR para que el cliente abra su comprobante */
+  openComprobante: (sale: any) => void;
   /** Formularios compartidos con la versión de computadora; null si están cerrados */
   cameraPanel: ReactNode;
   newClientPanel: ReactNode;
@@ -435,7 +437,7 @@ function Vender(p: VentasMovilProps) {
 export const SALE_FILTERS = { todas: 'Todas', pendientes: 'Por cobrar', pagadas: 'Pagadas' } as const;
 export type SaleFilter = keyof typeof SALE_FILTERS;
 
-function Historial({ sales, soloVer, openPayment, openCreditNote }: VentasMovilProps) {
+function Historial({ sales, soloVer, openPayment, openCreditNote, openComprobante }: VentasMovilProps) {
   const [filter, setFilter] = useState<SaleFilter>('todas');
   const [query, setQuery] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
@@ -485,6 +487,7 @@ function Historial({ sales, soloVer, openPayment, openCreditNote }: VentasMovilP
                     </p>
                   ))}
                   {soloVer && <p className="text-sm text-zinc-500">Vendió: {s.vendedor || 'Sin registrar'}{s.bodega && ` · ${s.bodega.nombre}`}</p>}
+                  <button type="button" onClick={() => openComprobante(s)} className="w-full h-11 rounded-full border border-zinc-300">Comprobante con QR</button>
                   {!soloVer && <div className="flex gap-3">
                     {s.estado !== 'PAGADO' && <button type="button" onClick={() => openPayment(s, s.total - paid)} className={`${primaryButton} flex-1 h-11`}>Registrar pago</button>}
                     {s.estado !== 'ANULADO' && <button type="button" onClick={() => openCreditNote(s)} className="flex-1 h-11 rounded-full border border-zinc-300">Nota de crédito</button>}
