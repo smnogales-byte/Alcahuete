@@ -14,6 +14,8 @@
 
 - El escáner queda abierto para agregar varios productos seguidos. Para otra unidad igual se toca "Agregar otra igual".
 - Avisa en el mismo escáner si el código no existe, si está agotado o si no hay más unidades.
+- Al agregar sale un aviso verde con sonido, y debajo de la cámara está la lista de la factura para cambiar cantidades o quitar productos.
+- Si la imagen se queda en negro, lo avisa y permite reabrir la cámara. Un producto sin precio de venta se marca.
 - La cámara se apaga al cerrar (antes quedaba encendida) y se muestra el motivo si no se puede abrir.
 - En un celular conectado por la red local se toma una foto del código, porque el navegador no permite video sin https.
 - Archivos: `EscanerCamara.tsx`, `leerCodigo.ts`, `VentasDashboard.tsx`.
