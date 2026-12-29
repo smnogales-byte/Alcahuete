@@ -16,7 +16,7 @@ type Vista = (typeof VISTAS)[number]['id'];
 interface Publicacion { productId: string; elegido: boolean; activo: boolean; fotos: { vista: string; direccion: string; original?: string }[] }
 interface Estado { negocio: string; limite: number; usados: number; publicaciones: Publicacion[]; ia: Ia }
 /** Sin conexión con la IA, la pantalla funciona con un ejemplo hecho aquí mismo. */
-interface Ia { conectada: boolean; restantes: number }
+interface Ia { conectada: boolean; restantes: number; nombre?: string; enEsteEquipo?: boolean }
 interface Foto { foto: Blob; vista: string }
 type Nueva = Foto & { mejorada?: Foto; usarMejorada?: boolean };
 
@@ -280,7 +280,8 @@ function Catalogo({ producto, negocio, ia, publicacion, onCerrar, onCambio }: {
           <p className="text-sm text-zinc-500 mt-2">
             {!ia.conectada ? 'La IA todavía no está conectada. El botón muestra un ejemplo de cómo funcionará.'
               : ia.restantes < porMejorar.length ? 'Ya se usaron las mejoras de hoy. Mañana puedes mejorar más fotos.'
-              : 'Es opcional. Las fotos se envían a Google para mejorar la luz y el fondo.'}{!elegido && ' Al generarlo, este producto ocupa uno de tus lugares.'}
+              : ia.enEsteEquipo ? 'Es opcional. La IA gratuita de este equipo mejora la luz y el fondo. Tarda unos 2 minutos por foto: no cierres esta página.'
+              : `Es opcional. Las fotos se envían a ${ia.nombre} para mejorar la luz y el fondo.`}{!elegido && ' Al generarlo, este producto ocupa uno de tus lugares.'}
           </p>
 
           {paso !== 'catalogo' && <><h3 className="mt-5 mb-1">Datos que se envían</h3>

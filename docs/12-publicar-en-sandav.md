@@ -44,16 +44,29 @@ ORDER BY p."createdAt", p.id;
 
 ## Mejora de fotos con IA
 
-Está lista la estructura, sin conectar y sin probar con el servicio real. Se conecta con `GEMINI_API_KEY` en
-`backend/.env`, de una cuenta de Google con pago activado, y reiniciando el programa.
+Alcahuete pide cada foto a una API. Cuál se usa se decide en `backend/.env` y se aplica al reiniciar: la pantalla
+y el resto del programa no cambian.
 
-| | Sin clave | Con clave |
-|---|---|---|
-| Botón **Generar catálogo con IA** | Ejemplo hecho en el navegador, con el letrero EJEMPLO | Envía cada foto a Gemini |
-| Qué se publica | Siempre las originales | La que elija el administrador |
-| Costo | Ninguno | Por foto, también al repetir |
+| | Sin configurar | IA gratuita del equipo | Gemini |
+|---|---|---|---|
+| `IA_FOTOS_FORMATO` | vacío | `openai` | `gemini` |
+| `IA_FOTOS_URL` | vacío | `http://127.0.0.1:4300/v1/images/edits` | vacío |
+| `IA_FOTOS_CLAVE` | vacío | La misma con que se enciende `ia-local` | La de Google, con pago activado |
+| Qué se publica | Siempre las originales | La que elija el administrador | La que elija el administrador |
+| Costo | Ninguno | Ninguno, unos 2 minutos por foto | Por foto, también al repetir |
+| Probado | Sí | Sí | Solo con un servicio simulado |
 
-- `mejoraFotos.service.ts` tiene la instrucción y la llamada. Cambiar de servicio es cambiar `pedirMejora`.
+Para otra IA: si acepta el formato de OpenAI para editar imágenes (`image` y `prompt`, responde `b64_json`), basta
+con cambiar esos datos. Si usa otro, se agrega una función en `FORMATOS`, en `mejoraFotos.service.ts`.
+
+La IA gratuita necesita Mac con chip de Apple y 16 GB de memoria. Se enciende así:
+
+```bash
+IA_LOCAL_CARPETA="/ruta/IA de fotos" IA_FOTOS_CLAVE="una-clave-larga" node ia-local/servidor.mjs
+```
+
+La carpeta tiene `entorno` (Python 3.12 con `mflux==0.25.0`) y `modelo` (`Runpod/FLUX.2-klein-4B-mflux-4bit`).
+
 - `MEJORAS_POR_DIA` (30) es el tope diario de fotos por negocio. Cada intento queda en la auditoría.
 - Si se publica la mejorada, la real se guarda en `original`, dentro de `fotos`. El asistente usa `direccion`.
 

@@ -1,21 +1,32 @@
 import { prisma } from "../config/database";
 
 /**
- * Mejora de fotos con IA. Sin GEMINI_API_KEY en backend/.env no hay conexión: la pantalla
- * muestra un ejemplo hecho en el navegador y no se envía ni se cobra nada.
- * Para usar otro servicio basta con cambiar `pedirMejora`.
+ * Mejora de fotos con IA, siempre por medio de una API. Qué IA se usa lo dice backend/.env:
+ *   IA_FOTOS_FORMATO  "openai" (POST con image y prompt; lo usa ia-local) o "gemini"
+ *   IA_FOTOS_URL      dirección de la API; con gemini se puede dejar vacía
+ *   IA_FOTOS_CLAVE    clave de la API
+ *   IA_FOTOS_MODELO   modelo que se pide
+ *   IA_FOTOS_NOMBRE   nombre que ve el administrador
+ * Sin configurar, la pantalla muestra un ejemplo hecho en el navegador y no se envía nada.
+ * Una IA con otro formato solo necesita otra función en FORMATOS.
  */
-const DIRECCION = "https://generativelanguage.googleapis.com/v1beta/interactions";
-const ESPERA = 90_000;
 const TIPO = "mejora_ia";
 const falla = (mensaje: string, status = 400) => Object.assign(new Error(mensaje), { status });
 
-const INSTRUCCION = `Edit this real product photo for an online store catalog.
-Only improve lighting, white balance and sharpness, and replace the background with a clean plain white one.
-Keep the product exactly as it is: same shape, color, pattern, stitching, logos, text, labels, wear and defects.
-Do not add, remove, straighten, restyle or invent anything on the product. Keep the same angle and framing.`;
+// Sin nombrar logos, etiquetas ni defectos: al leerlos, los modelos pequeños los dibujan aunque no estén.
+const INSTRUCCION = `Replace the background with a clean plain white studio background with a soft shadow.
+Correct the lighting to bright neutral daylight. Keep the product exactly the same as in the photo:
+same shape, same exact color, same material, same pattern, same details, same angle and same framing.`;
 
-const clave = () => process.env.GEMINI_API_KEY?.trim() || "";
+const ajuste = (nombre: string) => process.env[`IA_FOTOS_${nombre}`]?.trim() || "";
+
+interface Formato {
+  url: string;
+  modelo: string;
+  pedir(foto: Buffer, tipo: string, modelo: string): { headers?: Record<string, string>; body: string | FormData };
+  leer(respuesta: any): Buffer | null;
+}
+
 /** Cada mejora se cobra: este tope diario por negocio evita sorpresas. */
 const porDia = () => {
   const n = Number(process.env.MEJORAS_POR_DIA || 30);
@@ -34,26 +45,59 @@ function buscarImagen(valor: unknown): Buffer | null {
   return ultima;
 }
 
-async function pedirMejora(foto: Buffer, tipo: string): Promise<Buffer> {
-  const res = await fetch(process.env.GEMINI_URL || DIRECCION, {
-    method: "POST",
-    headers: { "x-goog-api-key": clave(), "Content-Type": "application/json", "Api-Revision": "2026-05-20" },
-    body: JSON.stringify({
-      model: process.env.GEMINI_MODELO_FOTOS || "gemini-nano-banana-3",
-      store: false,
-      input: [
-        { type: "text", text: INSTRUCCION },
-        { type: "image", mime_type: tipo, data: foto.toString("base64") },
-      ],
-      response_format: { type: "image", mime_type: "image/jpeg", image_size: "2K" },
+const FORMATOS: Record<string, Formato> = {
+  openai: {
+    url: "",
+    modelo: "",
+    pedir(foto, tipo, modelo) {
+      const body = new FormData();
+      if (modelo) body.append("model", modelo);
+      body.append("prompt", INSTRUCCION);
+      body.append("image", new Blob([new Uint8Array(foto)], { type: tipo }), `foto.${tipo.split("/")[1]}`);
+      return { headers: { Authorization: `Bearer ${ajuste("CLAVE")}` }, body };
+    },
+    leer: (r) => (typeof r?.data?.[0]?.b64_json === "string" ? Buffer.from(r.data[0].b64_json, "base64") : null),
+  },
+  gemini: {
+    url: "https://generativelanguage.googleapis.com/v1beta/interactions",
+    modelo: "gemini-nano-banana-3",
+    pedir: (foto, tipo, modelo) => ({
+      headers: { "x-goog-api-key": ajuste("CLAVE"), "Content-Type": "application/json", "Api-Revision": "2026-05-20" },
+      body: JSON.stringify({
+        model: modelo,
+        store: false,
+        input: [
+          { type: "text", text: INSTRUCCION },
+          { type: "image", mime_type: tipo, data: foto.toString("base64") },
+        ],
+        response_format: { type: "image", mime_type: "image/jpeg", image_size: "2K" },
+      }),
     }),
-    signal: AbortSignal.timeout(ESPERA),
+    // Solo se mira lo que produjo el modelo, no la foto enviada.
+    leer: ({ steps, output_image }) =>
+      buscarImagen((Array.isArray(steps) ? steps : []).filter((s: any) => s?.type !== "user_input")) ??
+      buscarImagen([{ type: "image", ...output_image }]),
+  },
+};
+
+function conexion() {
+  const formato = FORMATOS[ajuste("FORMATO")];
+  const url = ajuste("URL") || formato?.url;
+  if (!formato || !url || !ajuste("CLAVE")) return null;
+  const enEsteEquipo = ["localhost", "127.0.0.1", "[::1]"].includes(new URL(url).hostname);
+  return { formato, url, enEsteEquipo, nombre: ajuste("NOMBRE") || (enEsteEquipo ? "la IA de este equipo" : new URL(url).hostname) };
+}
+
+async function pedirMejora(foto: Buffer, tipo: string): Promise<Buffer> {
+  const { formato, url, enEsteEquipo } = conexion()!;
+  const res = await fetch(url, {
+    method: "POST",
+    ...formato.pedir(foto, tipo, ajuste("MODELO") || formato.modelo),
+    // La IA de este equipo tarda más y atiende una foto a la vez.
+    signal: AbortSignal.timeout(enEsteEquipo ? 290_000 : 120_000),
   });
   if (!res.ok) throw new Error(`El servicio de IA respondió ${res.status}`);
-  // Solo se mira lo que produjo el modelo, no la foto enviada.
-  const { steps, output_image } = (await res.json()) as any;
-  const salida = (Array.isArray(steps) ? steps : []).filter((s: any) => s?.type !== "user_input");
-  const imagen = buscarImagen(salida) ?? buscarImagen([{ type: "image", ...output_image }]);
+  const imagen = formato.leer(await res.json());
   if (!imagen) throw new Error("El servicio de IA no devolvió una foto");
   return imagen;
 }
@@ -65,21 +109,24 @@ const usadasHoy = (db: Pick<typeof prisma, "auditLog">) => {
 };
 
 export const mejoraFotosService = {
-  conectada: () => clave() !== "",
+  conectada: () => conexion() !== null,
 
   async estado() {
-    if (!this.conectada()) return { conectada: false, restantes: 0 };
-    return { conectada: true, restantes: Math.max(0, porDia() - (await usadasHoy(prisma))) };
+    const ia = conexion();
+    if (!ia) return { conectada: false, restantes: 0 };
+    const restantes = Math.max(0, porDia() - (await usadasHoy(prisma)));
+    return { conectada: true, restantes, nombre: ia.nombre, enEsteEquipo: ia.enEsteEquipo };
   },
 
   async mejorar(foto: Buffer, tipo: string, usuario: string): Promise<Buffer> {
-    if (!this.conectada()) throw falla("La IA todavía no está conectada.", 409);
+    const ia = conexion();
+    if (!ia) throw falla("La IA todavía no está conectada.", 409);
     // Se anota antes de pedirla, para que dos pedidos juntos no pasen del tope.
     const { id } = await prisma.$transaction(async (db) => {
       await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('mejoras_ia'))`;
       if ((await usadasHoy(db as any)) >= porDia()) throw falla("Ya se usaron las mejoras de hoy. Vuelve a intentarlo mañana.", 429);
       return db.auditLog.create({
-        data: { usuario, accion: "Mejoró una foto con IA", entidad: "Foto para Sandav", detalles: "Foto enviada a Google para mejorarla", tipo: TIPO },
+        data: { usuario, accion: "Mejoró una foto con IA", entidad: "Foto para Sandav", detalles: `Foto enviada a ${ia.nombre} para mejorarla`, tipo: TIPO },
       });
     });
     try {
@@ -87,8 +134,11 @@ export const mejoraFotosService = {
     } catch (e) {
       // Se conserva la cuenta: un intento fallido también pudo cobrarse.
       console.error("Error al mejorar una foto:", e);
+      const apagada = e instanceof TypeError;
       await prisma.auditLog.update({ where: { id }, data: { accion: "Falló la mejora de una foto con IA" } }).catch(() => {});
-      throw falla("No se pudo mejorar la foto. Puedes enviar la original o intentarlo otra vez.", 502);
+      throw falla(apagada
+        ? "La IA no responde. Puede estar apagada. Puedes enviar las fotos originales."
+        : "No se pudo mejorar la foto. Puedes enviar la original o intentarlo otra vez.", 502);
     }
   },
 };
