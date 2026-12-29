@@ -9,6 +9,7 @@ import { useState, useEffect, useMemo } from "react";
 import { Solicitud, Product, Bodega } from "@/lib/types";
 import ContabilidadDashboard from "./ContabilidadDashboard";
 import BodegasManagementPanel from "./BodegasManagementPanel";
+import { SeccionSandav } from "./PublicarSandav";
 
 interface StatCardProps {
   label: string;
@@ -462,6 +463,7 @@ export default function AdminDashboard() {
         </div>
       )}
 
+      {activeTab === 'productos' && <SeccionSandav productos={products} />}
       {activeTab === 'productos' && (
          <div className="bg-white dark:bg-zinc-900/50 p-10 rounded-[2.5rem] border border-zinc-100 dark:border-zinc-800 shadow-xl overflow-hidden glass-morphism animate-in fade-in duration-500">
             <h4 className="text-2xl font-black dark:text-white mb-2">Asignación de Utilidad y Precios</h4>

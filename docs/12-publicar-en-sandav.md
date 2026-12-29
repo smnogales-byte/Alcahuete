@@ -5,7 +5,8 @@ elección y las fotos: el asistente de Sandav la lee, escribe la ficha con IA y 
 
 ## Cómo se usa
 
-1. El administrador entra a **Bodega** (Ir a, Bodega) y pulsa **Publicar en Sandav** en un producto.
+1. El administrador entra a **Productos**. Arriba ve cuántas publicaciones le asignó el super administrador, cuántas usó
+   y cuántas le quedan, y pulsa **Publicar en Sandav** en un producto. No aparece en Bodega ni para los demás usuarios.
 2. Sube tres fotos reales: frente, lateral y atrás. Las tres son obligatorias.
 3. Si quiere, pulsa **Generar catálogo con IA**, compara cada foto con la original, elige cuál usar y abre **Ver catálogo**.
 4. Revisa los datos y pulsa **Enviar a Sandav**.

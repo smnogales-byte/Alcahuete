@@ -87,31 +87,57 @@ async function mejorarConIa(productId: string, foto: Blob): Promise<Blob> {
   return res.blob();
 }
 
-/** Productos que este negocio tiene en Sandav. Solo lo consulta el administrador. */
-export function usePublicaciones(esAdmin: boolean) {
+/** Sección de Productos del administrador: cuántas publicaciones le asignó el super administrador y con qué productos las usa. */
+export function SeccionSandav({ productos }: { productos: Product[] }) {
   const [estado, setEstado] = useState<Estado | null>(null);
   const [error, setError] = useState('');
-  useEffect(() => {
-    if (esAdmin) pedir().then(setEstado).catch((e) => setError(mensaje(e)));
-  }, [esAdmin]);
-  return { estado, setEstado, error };
-}
+  const [busqueda, setBusqueda] = useState('');
+  useEffect(() => { pedir().then(setEstado).catch((e) => setError(mensaje(e))); }, []);
 
-export function ResumenSandav({ estado, error }: { estado: Estado | null; error: string }) {
-  if (error) return <p role="alert" className="text-sm text-rose-700">{error}</p>;
-  if (!estado) return null;
-  const { usados, limite } = estado;
+  const elegidos = new Set(estado?.publicaciones.filter((p) => p.elegido).map((p) => p.productId));
+  const texto = busqueda.trim().toLowerCase();
+  // Una sola lista, con los elegidos primero: separarla en dos cerraría la ventana al elegir un producto.
+  const visibles = productos
+    .filter((p) => !texto || `${p.nombre} ${p.codigoBase}`.toLowerCase().includes(texto))
+    .sort((a, b) => Number(elegidos.has(b.id)) - Number(elegidos.has(a.id)) || a.nombre.localeCompare(b.nombre, 'es'));
+
   return (
-    <p className="flex items-center gap-2 text-sm text-zinc-600">
-      <Store className="w-5 h-5 shrink-0" />
-      <span>Productos elegidos: <strong className="font-semibold text-zinc-900">{usados} de {limite}</strong>. Puedes publicarlos en Sandav y generar su catálogo con IA.{usados >= limite && ' Para elegir otro, quita uno.'}</span>
-    </p>
+    <section aria-label="Publicar en Sandav" className="border border-zinc-200 rounded-2xl p-5 mb-6 bg-white">
+      <h2 className="text-lg font-semibold">Publicar en Sandav</h2>
+      {error && <p role="alert" className="text-sm text-rose-700 mt-1">{error}</p>}
+      {estado && (
+        <>
+          <p className="text-zinc-600 mt-1">
+            {estado.limite === 0 ? 'El super administrador todavía no te asignó publicaciones.'
+              : `El super administrador te asignó ${estado.limite} ${estado.limite === 1 ? 'publicación' : 'publicaciones'}. Cada producto usa una.`}
+          </p>
+          <dl className="grid grid-cols-3 gap-3 my-4 max-w-md">
+            {([['Asignadas', estado.limite], ['Usadas', estado.usados], ['Quedan', Math.max(0, estado.limite - estado.usados)]] as const).map(([dato, valor]) => (
+              <div key={dato} className="flex flex-col-reverse rounded-xl bg-zinc-100 px-4 py-3">
+                <dt className="text-sm text-zinc-600">{dato}</dt><dd className="text-2xl font-semibold text-zinc-900">{valor}</dd>
+              </div>
+            ))}
+          </dl>
+          {estado.limite > 0 && estado.usados >= estado.limite && <p className="text-sm text-zinc-600 mb-3">Para publicar otro producto, quita uno de los que ya elegiste.</p>}
+          <input type="search" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Buscar producto" aria-label="Buscar producto para Sandav"
+            className="w-full max-w-md h-11 px-4 rounded-full bg-zinc-100 text-zinc-900 outline-none focus-visible:outline-2 focus-visible:outline-zinc-900" />
+          <ul className="mt-3 max-h-96 overflow-y-auto divide-y divide-zinc-200">
+            {visibles.map((p) => (
+              <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 py-3 pr-2">
+                <span className="min-w-0"><span className="block font-medium text-zinc-900">{p.nombre}</span><span className="block text-sm text-zinc-500">{p.codigoBase}</span></span>
+                <BotonSandav producto={p} estado={estado} onCambio={setEstado} />
+              </li>
+            ))}
+          </ul>
+          {visibles.length === 0 && <p className="text-sm text-zinc-500 py-3">{texto ? 'Ningún producto coincide.' : 'Todavía no tienes productos.'}</p>}
+        </>
+      )}
+    </section>
   );
 }
 
-export function BotonSandav({ producto, estado, onCambio }: { producto: Product; estado: Estado | null; onCambio: (e: Estado) => void }) {
+function BotonSandav({ producto, estado, onCambio }: { producto: Product; estado: Estado; onCambio: (e: Estado) => void }) {
   const [abierto, setAbierto] = useState(false);
-  if (!estado) return null;
   const publicacion = estado.publicaciones.find((p) => p.productId === producto.id);
   const activo = !!publicacion?.activo;
   const elegido = !!publicacion?.elegido;

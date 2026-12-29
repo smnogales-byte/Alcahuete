@@ -10,8 +10,9 @@
 |-------|---------|
 | **Fecha** | 2026-12-28 |
 | **Solicitado por** | ALEJANDRO |
-| **Descripción** | El administrador de cada negocio elige, desde bodega, qué productos van a la página de Sandav. |
+| **Descripción** | El administrador de cada negocio elige, desde Productos, qué productos van a la página de Sandav. |
 
+- Solo está en Productos del administrador, con las publicaciones asignadas, usadas y las que quedan.
 - Cada producto tiene el botón "Publicar en Sandav", con tres fotos reales obligatorias: frente, lateral y atrás.
 - "Generar catálogo con IA" permite comparar cada foto con la original, elegir y ver el catálogo armado. La IA se conecta por API y se cambia en la configuración. Funciona con una gratuita instalada en la Mac; sin configurar, muestra un ejemplo.
 - Antes de enviar se ven los datos que van y el nombre del negocio. No van costos, clientes ni ventas.
