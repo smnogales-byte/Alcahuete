@@ -4,34 +4,20 @@
 > Cada cambio nuevo se agrega al inicio de la tabla con: fecha, quién lo pidió,
 > qué se hizo, archivos tocados y estado.
 
-## Pendiente de aplicar: escanear con la cámara al facturar
-## Último cambio: 13.6.0 — Etiquetas con código QR o de barras
+## Último cambio: 13.7.0 — Comprobante de la factura con código QR
 
 | Campo | Detalle |
 |-------|---------|
 | **Fecha** | 2026-12-29 |
 | **Solicitado por** | ALEJANDRO |
-| **Descripción** | Vender lee QR y códigos de barras con la cámara del equipo y agrega cada producto a la factura. Sin servicios ni conexiones nuevas. |
+| **Descripción** | Al emitir una factura aparece un código QR. El cliente lo escanea y ve su comprobante en el celular. |
 
-- El escáner queda abierto para agregar varios productos seguidos. Para otra unidad igual se toca "Agregar otra igual".
-- Avisa en el mismo escáner si el código no existe, si está agotado o si no hay más unidades.
-- La cámara se apaga al cerrar (antes quedaba encendida) y se muestra el motivo si no se puede abrir.
-- En un celular conectado por la red local se toma una foto del código, porque el navegador no permite video sin https.
-- Archivos: `EscanerCamara.tsx`, `leerCodigo.ts`, `VentasDashboard.tsx`.
-
----
-
-## Último cambio: 13.5.0 — Catálogo de un producto
-| **Descripción** | Bodega imprime en impresora térmica una etiqueta por unidad, al crear un producto y al llegar un lote nuevo. |
-
-- Al crear un producto o una variante con stock se abre **Imprimir etiquetas** con una etiqueta por unidad. Al ingresar mercancía, solo las del lote nuevo.
-- **Ingresar lote**: varias tallas o colores del mismo producto a la vez, con su cantidad y costo. Cada uno lleva su propio código.
-- En la vista de una bodega ya se ven los datos del producto (talla, color) y se pueden escribir al añadir una variante.
-- QR o código de barras, en cinco tamaños o uno propio. Cada equipo recuerda su elección.
-- La etiqueta lleva el SKU, que Ventas ya reconoce al escanear. Las unidades iguales comparten código.
-- **Código de fábrica**: si el producto ya trae código de barras, Bodega lo registra y Ventas lo reconoce sin otra etiqueta. Un código no puede ser de dos productos.
-- Lo que se vendió todo sigue visible en su bodega, para poder ingresar el lote nuevo.
-- Tabla nueva `CodigoFabrica`. Las tablas que lee el asistente de Sandav no cambian. Ver `docs/14-etiquetas.md`.
+- Reemplaza el aviso que salía al terminar la venta. También está en Historial de Ventas, en cada factura: **Comprobante con QR**.
+- El comprobante muestra negocio, número, fecha, cliente, productos, descuento, IVA, total, pagos y estado. Se puede guardar en PDF o imprimir.
+- No muestra teléfono, correo, dirección ni costos. De la cédula solo salen los últimos cuatro números.
+- Cada QR abre una sola venta. Si se cambia una letra del enlace, no abre nada.
+- Mientras el programa esté solo en este equipo, el celular del cliente debe estar en el mismo Wi-Fi. Ver `docs/15-comprobante-qr.md`.
+- No cambia la base de datos.
 
 ---
 
