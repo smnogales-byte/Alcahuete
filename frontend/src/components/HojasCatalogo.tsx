@@ -1,6 +1,7 @@
 import { useId, type CSSProperties, type ReactNode } from 'react';
 import type { Product } from '@/lib/types';
 import { columnasDe, datoDe, ordenarTallas } from '@/lib/variantes';
+import { variablesDe, type Diseno } from './DisenoCatalogo';
 import '@/catalogo.css';
 
 export interface Medidas { nombres: string[]; filas: { talla: string; valores: (number | null)[] }[] }
@@ -45,9 +46,9 @@ function Silueta({ nombres }: { nombres: string[] }) {
   return (
     <svg viewBox="-22 0 244 300" role="img" aria-label={`Dónde se mide: ${flechas.join(', ')}`}>
       <defs>
-        <marker id={punta} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 8 4 0 8z" /></marker>
+        <marker id={punta} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto-start-reverse" fill="currentColor"><path d="M0 0 8 4 0 8z" /></marker>
       </defs>
-      <g fill="#dedede">
+      <g fill="var(--banda)">
         <ellipse cx="100" cy="27" rx="15" ry="19" />
         <path d="M91 42h18v12c8 5 24 6 32 11 8 5 10 14 12 25l12 62c1 7-7 9-9 2l-18-56c-3 12-7 20-7 30 0 12 6 20 6 36l-6 116c0 6-15 6-16 0l-11-96h-8l-11 96c-1 6-16 6-16 0l-6-116c0-16 6-24 6-36 0-10-4-18-7-30l-18 56c-2 7-10 5-9-2l12-62c2-11 4-20 12-25 8-5 24-6 32-11z" />
       </g>
@@ -56,8 +57,8 @@ function Silueta({ nombres }: { nombres: string[] }) {
         const alCostado = normal(nombre) === 'largo';
         return (
           <g key={nombre}>
-            <line x1={de[0]} y1={de[1]} x2={a[0]} y2={a[1]} stroke="#111" strokeWidth="1.2" markerStart={`url(#${punta})`} markerEnd={`url(#${punta})`} />
-            <text x={rotulo[0]} y={rotulo[1]} fontSize="9" fill="#111" textAnchor={alCostado ? 'start' : normal(nombre) === 'manga' ? 'end' : 'middle'}>{nombre}</text>
+            <line x1={de[0]} y1={de[1]} x2={a[0]} y2={a[1]} stroke="currentColor" strokeWidth="1.2" markerStart={`url(#${punta})`} markerEnd={`url(#${punta})`} />
+            <text x={rotulo[0]} y={rotulo[1]} fontSize="9" fill="currentColor" textAnchor={alCostado ? 'start' : normal(nombre) === 'manga' ? 'end' : 'middle'}>{nombre}</text>
           </g>
         );
       })}
@@ -84,6 +85,9 @@ export function tonosDe(nombre: string): string[] {
 
 const franjas = (tonos: string[]) =>
   `linear-gradient(90deg, ${tonos.map((t, i) => `${t} ${(i * 100) / tonos.length}% ${((i + 1) * 100) / tonos.length}%`).join(', ')})`;
+
+/** El tono del primer color registrado, para el fondo "Producto". */
+export const tonoDe = (producto: Product) => valoresDe(producto, 'Color').flatMap(tonosDe)[0];
 
 /* ── Páginas ─────────────────────────────────────────────── */
 
@@ -122,7 +126,7 @@ export function hojasDe({ producto, negocio, datos, descripcion, medidas, fotos 
 
   agregar('portada', 'Portada', 'h-portada', <>
     <div className="marco"><img src={foto(0)} alt={nombre} /></div>
-    <p className="marca letra"><span>{marca}</span></p>
+    <p className="marca letra" style={{ '--escala': Math.min(1, Math.sqrt(22 / marca.length)) } as CSSProperties}><span>{marca}</span></p>
   </>);
 
   agregar('titulo', 'Título', 'h-titulo', <>
@@ -181,4 +185,6 @@ export function hojasDe({ producto, negocio, datos, descripcion, medidas, fotos 
   return hojas;
 }
 
-export const VerHoja = ({ hoja }: { hoja: Hoja }) => <article className="hoja" aria-label={hoja.nombre}><div className={hoja.clase}>{hoja.cuerpo}</div></article>;
+export const VerHoja = ({ hoja, diseno, tono }: { hoja: Hoja; diseno: Diseno; tono?: string }) => (
+  <article className="hoja" aria-label={hoja.nombre} data-estilo={diseno.estilo} style={variablesDe(diseno, tono)}><div className={hoja.clase}>{hoja.cuerpo}</div></article>
+);

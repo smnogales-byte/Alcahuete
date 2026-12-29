@@ -56,6 +56,7 @@ model Catalogo {
   descripcion   String   @default("")
   medidas       Json     @default("{}") // { "nombres": ["Largo"], "filas": [{ "talla": "M", "valores": [70] }] } en cm
   fotos         Json     @default("[]") // Direcciones, en el orden en que salen
+  diseno        Json     @default("{}") // { "estilo": "moderno", "fondo": "arena", "trama": "puntos" }; vacío: el clásico
   hechoPor      String
   createdAt     DateTime @default(now())
   actualizadoEn DateTime @updatedAt

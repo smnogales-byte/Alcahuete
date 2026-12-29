@@ -7,7 +7,8 @@ Ventas elige un producto y arma un catálogo de varias páginas en tamaño A4.
 1. El administrador escribe una vez, en **Ajustes**, los datos de pago, envío, RUC y redes sociales del negocio.
 2. Ventas entra a **Catálogos**, busca el producto y pulsa **Catálogo**.
 3. Ordena las fotos o sube otras, escribe una descripción corta y las medidas en centímetros. Las páginas se ven al lado.
-4. Pulsa **Guardar catálogo**, y **Descargar PDF o imprimir** para obtener el archivo ("Guardar como PDF").
+4. Elige el **estilo** (Clásico, Moderno, Elegante o Impacto), el **fondo** y su dibujo. Todas las páginas cambian al momento.
+5. Pulsa **Guardar catálogo**, y **Descargar PDF o imprimir** para obtener el archivo ("Guardar como PDF").
 
 ## De dónde sale cada página
 
@@ -21,6 +22,8 @@ Ventas elige un producto y arma un catálogo de varias páginas en tamaño A4.
 
 Nada se inventa ni se copia de otro negocio. La IA solo mejora fotos, y una persona compara antes de usarlas.
 
+El fondo **Producto** sale del primer color registrado. Si el nombre no dice un color conocido, esa opción no aparece.
+
 ## Límites
 
 - El catálogo no ocupa publicaciones de Sandav. Mejorar fotos con IA sirve con cualquier producto, hasta las fotos que autorizó el super administrador.
@@ -29,6 +32,7 @@ Nada se inventa ni se copia de otro negocio. La IA solo mejora fotos, y una pers
 
 ## Archivos
 
+- `frontend/src/components/DisenoCatalogo.ts`: los estilos, fondos y dibujos. Se guardan en `Catalogo.diseno`.
 - `backend/src/services/catalogo.service.ts`: datos, medidas y fotos. Tabla `"Catalogo"`.
 - `frontend/src/components/Catalogos.tsx`: la lista y la pantalla para armarlo.
 - `frontend/src/components/HojasCatalogo.tsx` y `frontend/src/catalogo.css`: las páginas.

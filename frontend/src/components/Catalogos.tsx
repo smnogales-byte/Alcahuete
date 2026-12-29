@@ -7,12 +7,13 @@ import { botonLinea, botonPrincipal } from '@/components/CrearClave';
 import { cupoDeFotos, mejorarConIa, mensaje, prepararFoto, type Ia } from '@/components/PublicarSandav';
 import type { Product, Variant } from '@/lib/types';
 import { datoDe, ordenarTallas } from '@/lib/variantes';
-import { hojasDe, VerHoja, type Medidas } from './HojasCatalogo';
+import { completar, ESTILOS, fondosDe, TRAMAS, type Diseno } from './DisenoCatalogo';
+import { hojasDe, tonoDe, VerHoja, type Hoja, type Medidas } from './HojasCatalogo';
 import { Empty, PAGE_SIZE, Photo, SearchBar, ShowMore } from './VentasMovil';
 
 interface Catalogo {
   negocio: string; datos: Record<string, string>; ia: Ia; disponibles: string[];
-  guardado: boolean; descripcion: string; medidas: Medidas; fotos: string[];
+  guardado: boolean; descripcion: string; medidas: Medidas; diseno: Partial<Diseno>; fotos: string[];
 }
 /** `foto` solo la tienen las que todavía no se guardan. */
 interface FotoCatalogo { vista: string; foto?: Blob }
@@ -60,6 +61,7 @@ function Editor({ producto, soloVer, onVolver }: { producto: Product; soloVer: b
   const [fotos, setFotos] = useState<FotoCatalogo[]>([]);
   const [descripcion, setDescripcion] = useState('');
   const [medidas, setMedidas] = useState<Medidas>({ nombres: [], filas: [] });
+  const [diseno, setDiseno] = useState(completar());
   /** La mejorada de cada foto, por la dirección de la original, hasta que alguien elige. */
   const [mejoradas, setMejoradas] = useState<Record<string, FotoCatalogo>>({});
   const [avance, setAvance] = useState('');
@@ -77,6 +79,7 @@ function Editor({ producto, soloVer, onVolver }: { producto: Product; soloVer: b
     // La primera vez se proponen las fotos que ya tiene el producto.
     setFotos((c.fotos.length > 0 ? c.fotos : c.disponibles.slice(0, 3)).map((vista) => ({ vista })));
     setDescripcion(c.descripcion);
+    setDiseno(completar(c.diseno));
     const filas = [...tallas, ...c.medidas.filas.map((f) => f.talla).filter((t) => !tallas.includes(t))];
     setMedidas({
       nombres: c.medidas.nombres,
@@ -163,7 +166,7 @@ function Editor({ producto, soloVer, onVolver }: { producto: Product; soloVer: b
         envio.append('nuevas', foto, `foto-${nuevas}.jpg`);
         return `nueva:${nuevas++}`;
       });
-      envio.append('datos', JSON.stringify({ descripcion, medidas, fotos: direcciones }));
+      envio.append('datos', JSON.stringify({ descripcion, medidas, diseno, fotos: direcciones }));
       const guardado = await pedir(producto.id, { method: 'PUT', body: envio });
       // Al guardarse, la foto cambia de dirección, pero sigue siendo una ya revisada.
       fotos.forEach((f, i) => { if (hechas.current.has(f.vista)) hechas.current.add(guardado.fotos[i]); });
@@ -190,6 +193,7 @@ function Editor({ producto, soloVer, onVolver }: { producto: Product; soloVer: b
 
   const { ia, datos, negocio, disponibles } = catalogo;
   const hojas = hojasDe({ producto, negocio, datos, descripcion, medidas, fotos: fotos.map((f) => f.vista) });
+  const tono = tonoDe(producto);
   const tiene = (id: string) => hojas.some((h) => h.id.startsWith(id));
   const faltan = [
     !tiene('medidas') && 'Medidas: escríbelas abajo.',
@@ -219,6 +223,8 @@ function Editor({ producto, soloVer, onVolver }: { producto: Product; soloVer: b
 
       <div className={soloVer ? '' : 'grid grid-cols-1 lg:grid-cols-[360px_minmax(0,1fr)] gap-8 items-start'}>
         {!soloVer && <div className="space-y-8">
+          {hojas.length > 0 && <ElegirDiseno portada={hojas[0]} diseno={diseno} tono={tono} onCambio={(d) => { tocar(); setDiseno(d); }} />}
+
           <section aria-label="Fotos">
             <h3 className="font-semibold mb-1">Fotos</h3>
             <p className="text-sm text-zinc-500 mb-3">La primera es la portada. Usa fotos reales, hasta {MAXIMO_FOTOS}.</p>
@@ -311,13 +317,45 @@ function Editor({ producto, soloVer, onVolver }: { producto: Product; soloVer: b
         <section aria-label="Páginas del catálogo">
           {hojas.length === 0 ? <Empty>Agrega una foto para ver el catálogo</Empty> : <>
             <ul className="grid grid-cols-2 xl:grid-cols-3 gap-4 md:gap-6">
-              {hojas.map((h) => <li key={h.id}><div className="border border-zinc-200"><VerHoja hoja={h} /></div><p className="text-sm text-zinc-500 mt-2">{h.nombre}</p></li>)}
+              {hojas.map((h) => <li key={h.id}><div className="border border-zinc-200"><VerHoja hoja={h} diseno={diseno} tono={tono} /></div><p className="text-sm text-zinc-500 mt-2">{h.nombre}</p></li>)}
             </ul>
             {faltan.length > 0 && <div className="mt-6 rounded-2xl bg-zinc-100 p-4 text-sm"><p className="font-semibold mb-1">Páginas que no salen porque faltan datos</p><ul className="space-y-1">{faltan.map((f) => <li key={f}>{f}</li>)}</ul></div>}
           </>}
         </section>
       </div>
-      {createPortal(<div className="catalogo-papel" aria-hidden="true">{hojas.map((h) => <VerHoja key={h.id} hoja={h} />)}</div>, document.body)}
+      {createPortal(<div className="catalogo-papel" aria-hidden="true">{hojas.map((h) => <VerHoja key={h.id} hoja={h} diseno={diseno} tono={tono} />)}</div>, document.body)}
     </div>
+  );
+}
+
+/** Cada estilo se muestra con la portada de este producto, tal como va a salir. */
+function ElegirDiseno({ portada, diseno, tono, onCambio }: { portada: Hoja; diseno: Diseno; tono?: string; onCambio: (d: Diseno) => void }) {
+  const fondos = fondosDe(tono);
+  const boton = (elegido: boolean) => `rounded-2xl border p-2 text-sm ${elegido ? 'border-foreground outline outline-1 outline-foreground font-semibold' : 'border-zinc-300 text-zinc-600'}`;
+  return (
+    <section aria-label="Diseño">
+      <h3 className="font-semibold mb-3">Estilo</h3>
+      <div className="grid grid-cols-4 gap-2">
+        {Object.entries(ESTILOS).map(([estilo, nombre]) => (
+          <button key={estilo} type="button" aria-label={`Estilo ${nombre}`} aria-pressed={diseno.estilo === estilo} onClick={() => onCambio({ ...diseno, estilo })} className={`${boton(diseno.estilo === estilo)} !px-1.5 !text-xs`}>
+            <span aria-hidden="true" className="block border border-zinc-200 mb-1.5"><VerHoja hoja={portada} diseno={{ ...diseno, estilo }} tono={tono} /></span>{nombre}
+          </button>
+        ))}
+      </div>
+      <h3 className="font-semibold mt-5 mb-3">Fondo</h3>
+      <div className="grid grid-cols-4 gap-2">
+        {Object.entries(fondos).map(([fondo, { nombre, papel, banda, oscuro }]) => (
+          <button key={fondo} type="button" aria-label={`Fondo ${nombre}`} aria-pressed={diseno.fondo === fondo} onClick={() => onCambio({ ...diseno, fondo })} className={`${boton(diseno.fondo === fondo)} !px-1.5 !text-xs`}>
+            <span className="flex h-7 rounded-lg overflow-hidden border border-zinc-200 mb-1.5">{[oscuro, banda, papel].map((c) => <span key={c} className="flex-1" style={{ background: c }} />)}</span>{nombre}
+          </button>
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-2 mt-3" role="group" aria-label="Dibujo del fondo">
+        {Object.entries(TRAMAS).map(([trama, nombre]) => (
+          <button key={trama} type="button" aria-pressed={diseno.trama === trama} onClick={() => onCambio({ ...diseno, trama })}
+            className={`h-10 px-4 rounded-full border text-sm ${diseno.trama === trama ? 'border-foreground font-semibold' : 'border-zinc-300 text-zinc-600'}`}>{nombre}</button>
+        ))}
+      </div>
+    </section>
   );
 }

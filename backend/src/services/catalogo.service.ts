@@ -40,6 +40,11 @@ function leerMedidas(valor: any): Medidas {
   return { nombres, filas };
 }
 
+/** Los nombres los define la pantalla (DisenoCatalogo.ts); si uno ya no existe, ella usa el inicial. */
+const leerDiseno = (valor: any) => Object.fromEntries(
+  ["estilo", "fondo", "trama"].map((clave) => [clave, valor?.[clave]]).filter(([, nombre]) => /^[a-z]{1,20}$/.test(String(nombre ?? "")))
+);
+
 const buscar = async (productId: string) => {
   const producto = await prisma.product.findUnique({
     where: { id: productId },
@@ -69,6 +74,7 @@ export const catalogoService = {
       guardado: !!producto.catalogo,
       descripcion: producto.catalogo?.descripcion ?? "",
       medidas: (producto.catalogo?.medidas ?? { nombres: [], filas: [] }) as unknown as Medidas,
+      diseno: producto.catalogo?.diseno ?? {},
       fotos: guardadas,
     };
   },
@@ -102,7 +108,7 @@ export const catalogoService = {
         escritas.push(direccion);
         fotos.push(direccion);
       }
-      const cambios = { descripcion, medidas: medidas as any, fotos, hechoPor: user.username };
+      const cambios = { descripcion, medidas: medidas as any, diseno: leerDiseno(datos?.diseno), fotos, hechoPor: user.username };
       await prisma.$transaction([
         prisma.catalogo.upsert({ where: { productId }, create: { productId, ...cambios }, update: cambios }),
         prisma.auditLog.create({
