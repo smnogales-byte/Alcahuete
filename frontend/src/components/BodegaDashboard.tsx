@@ -7,6 +7,8 @@ import { api } from '@/services/api';
 import { Package, Plus, Search, Tag, DollarSign, Barcode, Printer, Download, ArrowUpRight, AlertTriangle, X, Save, Trash2, FileText, Clock, Image as ImageIcon, Warehouse, Edit2, Send, ArrowRightLeft, Bell, CheckCheck, CheckCircle } from 'lucide-react';
 import { Product, Variant, ProductAttribute } from '@/lib/types';
 import { columnasDe, datoDe, detalleDeVariante, varianteCoincide } from '@/lib/variantes';
+import CodigosFabrica from './CodigosFabrica';
+import Etiquetas, { type PedidoEtiquetas } from './Etiquetas';
 
 const COLOR_PALETTE = [
   { group: "BÁSICOS / NEUTROS", items: [
@@ -50,7 +52,7 @@ export default function BodegaDashboard() {
     const authHeaders = { Authorization: `Bearer ${token}` };
 
     if (urlBodegaId) {
-      fetch(`/api/bodegas/${urlBodegaId}/products`, { headers: authHeaders })
+      fetch(`/api/bodegas/${urlBodegaId}/products?agotados=1`, { headers: authHeaders })
         .then(res => res.json())
         .then(data => {
           setProducts(Array.isArray(data) ? data : []);
@@ -211,6 +213,15 @@ export default function BodegaDashboard() {
 
   const [solicitudModalOpen, setSolicitudModalOpen] = useState(false);
 
+  const [etiquetas, setEtiquetas] = useState<PedidoEtiquetas | null>(null);
+  const existenciasDe = (v: Variant) => (bodegaId ? v.bodegaStocks?.find((s) => s.bodegaId === bodegaId)?.stock || 0 : v.stock);
+  const pedirEtiquetas = (producto: Product, variantes: Variant[]) =>
+    setEtiquetas({ producto, filas: variantes.map((variante) => ({ variante, cantidad: variante.codigosFabrica?.length ? 0 : existenciasDe(variante) })) });
+
+  const [codigosDe, setCodigosDe] = useState<{ productId: string; variantId: string } | null>(null);
+  const productoConCodigo = products.find(p => p.id === codigosDe?.productId);
+  const varianteConCodigo = productoConCodigo?.variants.find(v => v.id === codigosDe?.variantId);
+
   // Form states
   const [newProductName, setNewProductName] = useState("");
   const [newProductBaseCode, setNewProductBaseCode] = useState("");
@@ -225,6 +236,7 @@ export default function BodegaDashboard() {
   const [newVariantRows, setNewVariantRows] = useState<Array<Record<string, string>>>([]);
 
   const [varImagenUrl, setVarImagenUrl] = useState("");
+  const [varCodigo, setVarCodigo] = useState("");
   const [varStockInicial, setVarStockInicial] = useState("");
   const [varAttributes, setVarAttributes] = useState<Record<string, string>>({});
 
@@ -442,7 +454,19 @@ export default function BodegaDashboard() {
 
     const token = localStorage.getItem('sandav_token');
 
+    const codigos = validRows.map(row => row.__codigo?.trim()).filter(Boolean);
+    if (codigos.length > 0) {
+      // Se revisan todos antes de crear la primera variante, para no dejar el producto a medias.
+      const revision = await fetch('/api/codigos-fabrica/revisar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ codigos }),
+      });
+      if (!revision.ok) return alert(`⚠️ ${(await revision.json()).error}`);
+    }
+
     const variantDetails: any[] = [];
+    const creadas: Variant[] = [];
     for (const row of validRows) {
       const attrs: Record<string, string> = {};
       for (const attr of p.attributes || []) {
@@ -466,6 +490,7 @@ export default function BodegaDashboard() {
           stock: parseInt(row.__stock) || 0,
           stockMinimo: 5,
           imagenUrl: row.__imagen?.trim() || undefined,
+          codigoFabrica: row.__codigo?.trim() || undefined,
           bodegaId: bodegaId || undefined,
         })
       });
@@ -476,6 +501,7 @@ export default function BodegaDashboard() {
         return;
       }
 
+      creadas.push(await res.json());
       variantDetails.push({ sku, ...attrs, stock: parseInt(row.__stock) || 0, imagen: row.__imagen?.trim() || '' });
     }
 
@@ -518,6 +544,8 @@ export default function BodegaDashboard() {
     setNewProductName("");
     setNewProductBaseCode("");
     setNewProductAttributes([]);
+    // Lo que ya trae código de fábrica no necesita etiqueta.
+    if (creadas.some(v => v.stock > 0 && !v.codigosFabrica?.length)) pedirEtiquetas(p, creadas);
   };
 
   const submitAddVariant = async () => {
@@ -547,6 +575,7 @@ export default function BodegaDashboard() {
         sku: definitiveSku,
         attributes: hasAnyAttributes ? varAttributes : undefined,
         imagenUrl: varImagenUrl.trim() ? varImagenUrl.trim() : undefined,
+        codigoFabrica: varCodigo.trim() || undefined,
         costo: 0,
         margen: 20,
         precioVenta: 0,
@@ -562,8 +591,9 @@ export default function BodegaDashboard() {
         p.id === activeProductId ? { ...p, variants: [...p.variants, newVariant] } : p
       ));
       setVariantModalOpen(false);
-      setVarImagenUrl(""); setVarStockInicial(""); setVarAttributes({});
+      setVarImagenUrl(""); setVarCodigo(""); setVarStockInicial(""); setVarAttributes({});
       alert("✅ Variante creada. El administrador asignará el precio de venta.");
+      if (newVariant.stock > 0 && !newVariant.codigosFabrica?.length) pedirEtiquetas(p, [newVariant]);
     } else {
       const err = await res.text();
       alert("❌ Error desde el Servidor: " + err);
@@ -596,6 +626,9 @@ export default function BodegaDashboard() {
       setSolicitudes(prev => [newSol, ...prev]);
       alert("✅ Solicitud enviada. La modificación del inventario debe ser aprobada por el Administrador.");
       setStockModalOpen(false);
+      // Solo las unidades que entran: las que ya estaban tienen su etiqueta.
+      const producto = products.find(p => p.id === activeVariant.productId);
+      if (producto && !activeVariant.codigosFabrica?.length) setEtiquetas({ producto, filas: [{ variante: activeVariant, cantidad: Math.floor(Number(stockQty)) }] });
       setStockQty(""); setStockCosto("");
     } else {
       alert("❌ Error al enviar solicitud de modificación al Administrador.");
@@ -796,7 +829,7 @@ export default function BodegaDashboard() {
       setPendingTransfers(prev => prev.filter(s => s.id !== solicitudId));
       setIncomingTransfers(prev => prev.filter(s => s.id !== solicitudId));
       if (bodegaId) {
-        fetch(`/api/bodegas/${bodegaId}/products`, { headers: { Authorization: `Bearer ${token}` } })
+        fetch(`/api/bodegas/${bodegaId}/products?agotados=1`, { headers: { Authorization: `Bearer ${token}` } })
           .then(r => r.json()).then(data => setProducts(Array.isArray(data) ? data : []));
         fetch(`/api/notifications/${bodegaId}`, { headers: { Authorization: `Bearer ${token}` } })
           .then(r => r.json()).then(data => { if (Array.isArray(data)) setNotifications(data); });
@@ -1048,6 +1081,15 @@ export default function BodegaDashboard() {
         </div>
       )}
 
+      {etiquetas && (
+        <Etiquetas key={etiquetas.filas.map(f => `${f.variante.id}:${f.cantidad}`).join()} pedido={etiquetas} onCerrar={() => setEtiquetas(null)} />
+      )}
+
+      {productoConCodigo && varianteConCodigo && (
+        <CodigosFabrica key={varianteConCodigo.id} producto={productoConCodigo} variante={varianteConCodigo} onCerrar={() => setCodigosDe(null)}
+          onCambio={(codigosFabrica) => setProducts(prev => prev.map(p => p.id !== productoConCodigo.id ? p : { ...p, variants: p.variants.map(v => v.id === varianteConCodigo.id ? { ...v, codigosFabrica } : v) }))} />
+      )}
+
       {isProductModalOpen && (
         <div id="bodega-active-panel" className="bg-white dark:bg-zinc-900 rounded-[2.5rem] border-2 border-primary/30 shadow-xl overflow-hidden mb-8 animate-in fade-in duration-300">
           <div className="px-8 py-6 border-b dark:border-zinc-800 flex items-center justify-between bg-primary/5">
@@ -1167,6 +1209,7 @@ export default function BodegaDashboard() {
                   <thead>
                     <tr className="border-b border-zinc-200 dark:border-zinc-800 text-[9px] font-black uppercase tracking-widest text-zinc-400">
                       {newProductAttributes.map(a => <th key={a.nombre} className="p-3">{a.nombre}{a.requerido && <span className="text-red-500 ml-0.5">*</span>}</th>)}
+                      <th className="p-3">Código de fábrica (si trae)</th>
                       <th className="p-3">Imagen URL</th>
                       <th className="p-3">Stock</th>
                       <th className="p-3 text-center">Acciones</th>
@@ -1189,6 +1232,7 @@ export default function BodegaDashboard() {
                             )}
                           </td>
                         ))}
+                        <td className="p-2"><input type="text" value={row.__codigo || ''} onChange={e => updateVariantRow(idx, '__codigo', e.target.value)} aria-label="Código de fábrica" className="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl p-3 text-xs font-bold outline-none" placeholder="Escanear" /></td>
                         <td className="p-2"><input type="text" value={row.__imagen || ''} onChange={e => updateVariantRow(idx, '__imagen', e.target.value)} className="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl p-3 text-xs font-bold outline-none dark:text-white text-primary" placeholder="https://..." /></td>
                         <td className="p-2"><input type="number" value={row.__stock || ''} onChange={e => updateVariantRow(idx, '__stock', e.target.value)} className="w-full bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-300 dark:border-emerald-700 rounded-xl p-3 text-xs font-black text-emerald-600 dark:text-emerald-400 outline-none [&::-webkit-inner-spin-button]:appearance-none" placeholder="Stock" /></td>
                         <td className="p-2 text-center">
@@ -1271,6 +1315,10 @@ export default function BodegaDashboard() {
               <div>
                 <label className="text-[10px] font-black uppercase text-zinc-500 mb-2 block tracking-widest">Imagen URL (Opcional)</label>
                 <input value={varImagenUrl} onChange={(e) => setVarImagenUrl(e.target.value)} className="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl px-4 py-3 text-sm font-bold focus:ring-2 focus:ring-primary outline-none text-primary" placeholder="https://..." />
+              </div>
+              <div>
+                <label htmlFor="var-codigo" className="text-[10px] font-black uppercase text-zinc-500 mb-2 block tracking-widest">Código de fábrica (si ya trae)</label>
+                <input id="var-codigo" value={varCodigo} onChange={(e) => setVarCodigo(e.target.value)} className="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl px-4 py-3 text-sm font-bold outline-none" placeholder="Escanear o escribir" />
               </div>
               <div>
                 <label className="text-[10px] font-black uppercase text-zinc-500 mb-2 block tracking-widest">Stock Entrante</label>
@@ -1646,6 +1694,12 @@ export default function BodegaDashboard() {
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
+                    {p.variants.length > 0 && <button
+                      onClick={() => pedirEtiquetas(p, p.variants)}
+                      className="px-4 py-2.5 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs font-black hover:bg-zinc-50 transition-all flex items-center gap-2 shadow-sm"
+                    >
+                      <Printer className="w-4 h-4" /> Etiquetas
+                    </button>}
                     <button
                       onClick={() => { setActiveProductId(p.id); setVariantModalOpen(true); }}
                       className="px-4 py-2.5 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs font-black hover:bg-zinc-50 transition-all flex items-center gap-2 shadow-sm"
@@ -1687,7 +1741,7 @@ export default function BodegaDashboard() {
                       ) : (
                         p.variants.map((v, idx) => (
                           <tr key={v.sku} className={`hover:bg-zinc-100/80 dark:hover:bg-zinc-800/40 transition-all group ${idx % 2 === 0 ? 'bg-white dark:bg-zinc-900/10' : 'bg-zinc-50/50 dark:bg-zinc-800/30'}`}>
-                            <td className="px-4 py-4 font-mono font-bold text-[11px] group-hover:text-primary">{v.sku}</td>
+                            <td className="px-4 py-4 font-mono font-bold text-[11px] group-hover:text-primary">{v.sku}{v.codigosFabrica?.map(c => <span key={c.codigo} className="block font-sans font-normal text-zinc-500">Fábrica: {c.codigo}</span>)}</td>
                             {(p.attributes && p.attributes.length > 0 ? p.attributes : []).map(a => (
                               <td key={a.id} className="px-4 py-4 font-bold text-xs text-zinc-600 dark:text-zinc-300">
                                 {v.attributes && typeof v.attributes === 'object' ? (v.attributes as any)[a.nombre] || '-' : '-'}
@@ -1755,7 +1809,8 @@ export default function BodegaDashboard() {
                             <td className="px-4 py-4">
                               <div className="flex gap-2">
                                 <button onClick={() => { setActiveVariant(v); setPhotoList(parseImages(v.imagenUrl)); setGalleryModalOpen(true); }} className="p-1.5 bg-blue-100 text-blue-600 dark:bg-blue-500/10 dark:text-blue-400 hover:bg-blue-500 hover:text-white rounded-md transition-all" title="Gestionar Galería Fotográfica"><ImageIcon className="w-3.5 h-3.5" /></button>
-                                <button className="p-1.5 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 rounded-md transition-all" title="Generar Etiqueta" onClick={() => alert('Generar código de barras')}><Printer className="w-3.5 h-3.5" /></button>
+                                <button className="p-1.5 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 rounded-md transition-all" title="Imprimir etiquetas" onClick={() => pedirEtiquetas(p, [v])}><Printer className="w-3.5 h-3.5" /></button>
+                                <button className="p-1.5 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 rounded-md transition-all" title="Código de fábrica" onClick={() => setCodigosDe({ productId: p.id, variantId: v.id })}><Barcode className="w-3.5 h-3.5" /></button>
                                 <button onClick={() => { setActiveVariant(v); setStockModalOpen(true); }} className="p-1.5 bg-emerald-100 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400 hover:bg-emerald-500 hover:text-white rounded-md transition-all" title="Ingresar Mercancía" ><ArrowUpRight className="w-3.5 h-3.5" /></button>
                                 <button onClick={() => { setActiveVariant(v); setSolicitudModalOpen(true); }} className="p-1.5 bg-rose-100 text-rose-600 dark:bg-rose-500/10 dark:text-rose-400 hover:bg-rose-500 hover:text-white rounded-md transition-all" title="Solicitar Corrección al Administrador" ><AlertTriangle className="w-3.5 h-3.5" /></button>
                                 <button onClick={() => handleDeleteVariant(v.id, v.sku, p.id)} className="p-1.5 bg-rose-500 text-white hover:bg-rose-600 rounded-md transition-all ml-1" title="Solicitar eliminación (requiere admin)" ><Trash2 className="w-3.5 h-3.5" /></button>

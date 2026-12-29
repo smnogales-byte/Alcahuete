@@ -38,8 +38,23 @@ export function detalleDeVariante(v: Variant): string {
 export const datoDe = (v: Variant, nombre: string) =>
   datosDeVariante(v).find((d) => normal(d.nombre) === normal(nombre))?.valor || '';
 
+/** Unos lectores envían los códigos UPC con un 0 delante y otros no; se guardan sin él. */
+const sinCeroUpc = (codigo: string) => (/^0\d{12}$/.test(codigo) ? codigo.slice(1) : codigo);
+
+/** La variante de un código escaneado: su SKU o el código que trae de fábrica. */
+export function buscarPorCodigo(products: Product[], texto: string): { product: Product; variant: Variant } | null {
+  const codigo = texto.trim().toLowerCase();
+  const deFabrica = sinCeroUpc(codigo);
+  for (const product of products) {
+    const variant = product.variants.find((v) => v.sku.toLowerCase() === codigo
+      || v.codigosFabrica?.some((c) => c.codigo.toLowerCase() === deFabrica));
+    if (variant) return { product, variant };
+  }
+  return null;
+}
+
 export const varianteCoincide = (v: Variant, busqueda: string) =>
-  v.sku.toLowerCase().includes(busqueda) || datosDeVariante(v).some((d) => d.valor.toLowerCase().includes(busqueda));
+  v.sku.toLowerCase().includes(busqueda) || (v.codigosFabrica || []).some((c) => c.codigo.toLowerCase().includes(sinCeroUpc(busqueda))) || datosDeVariante(v).some((d) => d.valor.toLowerCase().includes(busqueda));
 
 const TALLAS = ['xxs', 'xs', 's', 'm', 'l', 'xl', 'xxl', 'xxxl'];
 /** De menor a mayor: S, M, L o 36, 37, 38. */

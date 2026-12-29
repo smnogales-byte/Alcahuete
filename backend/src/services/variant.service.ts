@@ -1,7 +1,8 @@
 import { prisma } from "../config/database";
+import { codigoFabricaService } from "./codigoFabrica.service";
 
 export const variantService = {
-  create(data: {
+  async create(data: {
     sku: string;
     color?: string;
     talla?: string;
@@ -15,7 +16,9 @@ export const variantService = {
     stockMinimo: number;
     productId: string;
     bodegaId?: string;
+    codigoFabrica?: string;
   }) {
+    const codigo = data.codigoFabrica?.trim() ? await codigoFabricaService.exigirLibre(data.codigoFabrica) : null;
     return prisma.variant.create({
       data: {
         sku: data.sku,
@@ -38,8 +41,9 @@ export const variantService = {
             },
           },
         } : {}),
+        ...(codigo ? { codigosFabrica: { create: { codigo } } } : {}),
       },
-      include: { bodegaStocks: true },
+      include: { bodegaStocks: true, codigosFabrica: { select: { codigo: true } } },
     });
   },
 

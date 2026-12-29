@@ -4,7 +4,24 @@
 > Cada cambio nuevo se agrega al inicio de la tabla con: fecha, quién lo pidió,
 > qué se hizo, archivos tocados y estado.
 
-## Último cambio: 13.5.0 — Catálogo de un producto
+## Último cambio: 13.6.0 — Etiquetas con código QR o de barras
+
+| Campo | Detalle |
+|-------|---------|
+| **Fecha** | 2026-12-29 |
+| **Solicitado por** | ALEJANDRO |
+| **Descripción** | Bodega imprime en impresora térmica una etiqueta por unidad, al crear un producto y al llegar un lote nuevo. |
+
+- Al crear un producto o una variante con stock se abre **Imprimir etiquetas** con una etiqueta por unidad. Al ingresar mercancía, solo las del lote nuevo.
+- QR o código de barras, en cinco tamaños o uno propio. Cada equipo recuerda su elección.
+- La etiqueta lleva el SKU, que Ventas ya reconoce al escanear. Las unidades iguales comparten código.
+- **Código de fábrica**: si el producto ya trae código de barras, Bodega lo registra y Ventas lo reconoce sin otra etiqueta. Un código no puede ser de dos productos.
+- Lo que se vendió todo sigue visible en su bodega, para poder ingresar el lote nuevo.
+- Tabla nueva `CodigoFabrica`. Las tablas que lee el asistente de Sandav no cambian. Ver `docs/14-etiquetas.md`.
+
+---
+
+## 13.5.0 — Catálogo de un producto
 
 | Campo | Detalle |
 |-------|---------|

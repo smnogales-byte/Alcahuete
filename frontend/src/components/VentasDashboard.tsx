@@ -6,7 +6,7 @@ import { useRole } from '@/context/RoleContext';
 import { User, X, Camera } from 'lucide-react';
 import { Client, Product, Variant } from '@/lib/types';
 import { BrowserMultiFormatReader } from '@zxing/library';
-import { describirVariante } from '@/lib/variantes';
+import { buscarPorCodigo, describirVariante } from '@/lib/variantes';
 import { useIsMobile } from '@/lib/useIsMobile';
 import Catalogos from '@/components/Catalogos';
 import VentasEscritorio from '@/components/VentasEscritorio';
@@ -219,19 +219,13 @@ export default function VentasDashboard() {
      return true;
   };
 
-  const findVariantBySku = (sku: string) => {
-     const clean = sku.trim();
-     const foundP = products.find(p => p.variants.some(v => v.sku.toLowerCase() === clean.toLowerCase()));
-     if (!foundP) return null;
-     const foundV = foundP.variants.find(v => v.sku.toLowerCase() === clean.toLowerCase());
-     return foundV ? { product: foundP, variant: foundV } : null;
-  };
+  const findVariantBySku = (sku: string) => buscarPorCodigo(products, sku);
 
   const handleBarcodeSubmit = (e: React.KeyboardEvent<HTMLInputElement>) => {
      if (e.key === 'Enter') {
         const found = findVariantBySku(searchQuery);
         if (found) addToCart(found.product, found.variant);
-        else alert("❌ Producto no encontrado con ese código SKU.");
+        else alert("❌ Producto no encontrado con ese código.");
      }
   };
 
@@ -253,7 +247,7 @@ export default function VentasDashboard() {
         stopCamera();
         alert(`✅ ${found.product.nombre} agregado al carrito.`);
      } else {
-        alert("❌ Producto no encontrado con ese código SKU.");
+        alert("❌ Producto no encontrado con ese código.");
      }
   };
 

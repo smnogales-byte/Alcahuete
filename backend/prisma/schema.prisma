@@ -79,6 +79,15 @@ model Variant {
   productId     String
   product       Product        @relation(fields: [productId], references: [id])
   bodegaStocks  BodegaStock[]
+  codigosFabrica CodigoFabrica[]
+}
+
+// Código de barras que ya trae el producto. Una variante puede tener varios, porque cambia entre lotes.
+model CodigoFabrica {
+  codigo    String   @id
+  variantId String
+  variant   Variant  @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
 }
 
 model Client {

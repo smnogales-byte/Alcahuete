@@ -14,7 +14,7 @@ export const productService = {
       include: {
         attributes: { orderBy: { orden: "asc" } },
         variants: {
-          include: { bodegaStocks: { include: { bodega: { select: { id: true, nombre: true } } } } },
+          include: { codigosFabrica: { select: { codigo: true } }, bodegaStocks: { include: { bodega: { select: { id: true, nombre: true } } } } },
         },
       },
       orderBy: { createdAt: "desc" },
