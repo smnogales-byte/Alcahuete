@@ -1,23 +1,35 @@
 import {
-  BarcodeFormat, BinaryBitmap, DecodeHintType, HTMLCanvasElementLuminanceSource, HybridBinarizer, MultiFormatReader,
+  BarcodeFormat, BinaryBitmap, DecodeHintType, GlobalHistogramBinarizer, HTMLCanvasElementLuminanceSource, HybridBinarizer,
+  MultiFormatOneDReader, QRCodeReader,
 } from '@zxing/library';
 
-const lector = new MultiFormatReader();
-lector.setHints(new Map<DecodeHintType, unknown>([
+const PISTAS = new Map<DecodeHintType, unknown>([
   [DecodeHintType.POSSIBLE_FORMATS, [
-    BarcodeFormat.QR_CODE, BarcodeFormat.CODE_128,
-    BarcodeFormat.EAN_13, BarcodeFormat.EAN_8, BarcodeFormat.UPC_A, BarcodeFormat.UPC_E,
+    BarcodeFormat.CODE_128, BarcodeFormat.EAN_13, BarcodeFormat.EAN_8, BarcodeFormat.UPC_A, BarcodeFormat.UPC_E,
   ]],
   [DecodeHintType.TRY_HARDER, true],
-]));
+]);
+const lectorQr = new QRCodeReader();
+const lectorBarras = new MultiFormatOneDReader(PISTAS);
+const mitad = document.createElement('canvas');
+
+const intentar = (leer: () => string) => {
+  try { return leer().trim(); } catch { return ''; }
+};
 
 /** Texto del QR o código de barras dibujado en el lienzo, o vacío si no se distingue ninguno. */
 export function leerLienzo(lienzo: HTMLCanvasElement): string {
-  try {
-    return lector.decodeWithState(new BinaryBitmap(new HybridBinarizer(new HTMLCanvasElementLuminanceSource(lienzo)))).getText().trim();
-  } catch {
-    return '';
-  }
+  const luz = new HTMLCanvasElementLuminanceSource(lienzo);
+  // Hay QR que un método no ve aunque estén nítidos y otro sí: se prueban tres.
+  return intentar(() => lectorQr.decode(new BinaryBitmap(new GlobalHistogramBinarizer(luz))).getText())
+    || intentar(() => lectorQr.decode(new BinaryBitmap(new HybridBinarizer(luz))).getText())
+    || intentar(() => {
+      mitad.width = lienzo.width >> 1;
+      mitad.height = lienzo.height >> 1;
+      mitad.getContext('2d', { willReadFrequently: true })!.drawImage(lienzo, 0, 0, mitad.width, mitad.height);
+      return lectorQr.decode(new BinaryBitmap(new HybridBinarizer(new HTMLCanvasElementLuminanceSource(mitad)))).getText();
+    })
+    || intentar(() => lectorBarras.decode(new BinaryBitmap(new HybridBinarizer(luz)), PISTAS).getText());
 }
 
 /** Parte central de la foto y tamaño al que se lee. Reducirla mucho junta las barras y da códigos equivocados. */
