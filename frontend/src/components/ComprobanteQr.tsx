@@ -12,6 +12,9 @@ const EN_ESTE_EQUIPO = ['localhost', '127.0.0.1', '[::1]'];
 /** "localhost" solo existe en este equipo: el celular del cliente necesita la dirección de la red. */
 function direccionDe({ ruta, publica, red }: Enlace): string | null {
   if (publica) return publica + ruta;
+  // Con certificado propio de este equipo, al cliente le saldría un aviso de seguridad: su enlace va por la dirección sin certificado.
+  const puerto = (import.meta as any).env.VITE_PUERTO_COMPROBANTES;
+  if (puerto && red && window.location.protocol === 'https:') return `http://${red}:${puerto}${ruta}`;
   const { hostname, protocol, port, origin } = window.location;
   if (!EN_ESTE_EQUIPO.includes(hostname)) return origin + ruta;
   return red && `${protocol}//${red}${port && `:${port}`}${ruta}`;

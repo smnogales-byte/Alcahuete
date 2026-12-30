@@ -293,10 +293,12 @@ export default function VentasDashboard() {
     const clientExtraDiscount = isFinal ? 0 : (selectedClient?.descuentoExtra || 0);
     const totalDiscountRate = isFinal ? 0 : (typeDiscount + clientExtraDiscount) / 100;
     
-    const discountAmount = subtotal * totalDiscountRate;
+    // En centavos exactos: si no, el carrito y la factura pueden mostrar totales con un centavo de diferencia.
+    const centavos = (n: number) => Math.round(n * 100 + 1e-6) / 100;
+    const discountAmount = centavos(subtotal * totalDiscountRate);
     const subtotalWithDiscount = subtotal - discountAmount;
-    const ivaAmount = subtotalWithDiscount * ivaRate;
-    const total = subtotalWithDiscount + ivaAmount;
+    const ivaAmount = centavos(subtotalWithDiscount * ivaRate);
+    const total = centavos(subtotalWithDiscount + ivaAmount);
 
     return { subtotal, discountAmount, ivaAmount, total, discountPct: isFinal ? 0 : (typeDiscount + clientExtraDiscount) };
   }, [cart, selectedClientType, selectedClient, ivaRate]);
