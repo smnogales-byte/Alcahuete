@@ -7,13 +7,14 @@ BACKEND="$ROOT/backend"
 FRONTEND="$ROOT/frontend"
 BACKEND_PORT=4001
 FRONTEND_PORT=5174
+CELULAR_PORT=5175
 
 echo "=========================================="
 echo "   Iniciando Alcahuete V13..."
 echo "=========================================="
 
 # 0. Matar procesos anteriores que bloqueen los puertos
-for PORT in $BACKEND_PORT $FRONTEND_PORT; do
+for PORT in $BACKEND_PORT $FRONTEND_PORT $CELULAR_PORT; do
   PIDS=$(lsof -ti :$PORT 2>/dev/null)
   if [ -n "$PIDS" ]; then
     echo "Limpiando procesos antiguos en puerto $PORT..."
@@ -54,12 +55,14 @@ npm run --silent db:actualizar || {
 set -m
 BACKEND_PID=""
 FRONTEND_PID=""
+CELULAR_PID=""
 IA_PID=""
 cleanup() {
   echo ""
   echo "Deteniendo servidores..."
   [ -n "$BACKEND_PID" ] && kill -TERM -- -"$BACKEND_PID" 2>/dev/null
   [ -n "$FRONTEND_PID" ] && kill -TERM -- -"$FRONTEND_PID" 2>/dev/null
+  [ -n "$CELULAR_PID" ] && kill -TERM -- -"$CELULAR_PID" 2>/dev/null
   [ -n "$IA_PID" ] && kill -TERM -- -"$IA_PID" 2>/dev/null
   wait 2>/dev/null
   exit 0
@@ -75,6 +78,11 @@ BACKEND_PID=$!
 echo "Iniciando frontend en http://localhost:$FRONTEND_PORT ..."
 (cd "$FRONTEND" && npm run dev) &
 FRONTEND_PID=$!
+
+# 3.0 La misma aplicación por https, para usar la cámara del celular como escáner
+echo "Para el celular, con el mismo Wi-Fi: https://$(ipconfig getifaddr en0 2>/dev/null || hostname):$CELULAR_PORT"
+(cd "$FRONTEND" && npm run celular) &
+CELULAR_PID=$!
 
 # 3.1 Iniciar la IA gratuita de fotos, si está configurada en backend/.env y no está ya encendida
 if grep -Eq '^IA_LOCAL_CARPETA="?[^"]' "$BACKEND/.env" 2>/dev/null && ! lsof -ti :4300 -sTCP:LISTEN >/dev/null 2>&1; then

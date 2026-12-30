@@ -1,10 +1,11 @@
 {
   "name": "sandav-frontend",
-  "version": "13.7.0",
+  "version": "13.8.0",
   "private": true,
   "description": "SPA de interfaz de usuario Alcahuete (React + Vite)",
   "scripts": {
     "dev": "vite",
+    "celular": "vite --config vite.celular.config.ts",
     "build": "tsc -b && vite build",
     "preview": "vite preview"
   },

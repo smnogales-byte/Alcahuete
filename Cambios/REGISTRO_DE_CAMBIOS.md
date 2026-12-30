@@ -4,7 +4,23 @@
 > Cada cambio nuevo se agrega al inicio de la tabla con: fecha, quién lo pidió,
 > qué se hizo, archivos tocados y estado.
 
-## Último cambio: 13.7.0 — Comprobante de la factura con código QR
+## Último cambio: 13.8.0 — Escanear productos con la cámara al facturar
+
+| Campo | Detalle |
+|-------|---------|
+| **Fecha** | 2026-12-30 |
+| **Solicitado por** | ALEJANDRO |
+| **Descripción** | En Ventas, la cámara lee códigos QR y de barras y agrega cada producto a la factura. |
+
+- Al leer un código sale un aviso con el producto, y debajo de la cámara está la lista con cantidades para sumar, restar o quitar.
+- Todo se lee en el propio equipo, sin servicios externos.
+- El celular solo da video en direcciones https: `Iniciar_Programa.sh` también abre el programa en el puerto 5175 con un certificado creado en este equipo (`frontend/vite.celular.config.ts`). La primera vez el celular muestra un aviso de seguridad.
+- El total de la factura se calcula en centavos exactos.
+- No cambia la base de datos.
+
+---
+
+## 13.7.0 — Comprobante de la factura con código QR
 
 | Campo | Detalle |
 |-------|---------|
