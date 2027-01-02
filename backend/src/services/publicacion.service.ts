@@ -18,6 +18,8 @@ export const CARPETA_FOTOS = path.resolve(__dirname, "../../uploads/publicacione
 export const RUTA_FOTOS = "/api/publicaciones/fotos/";
 const falla = (mensaje: string, status = 400) => Object.assign(new Error(mensaje), { status });
 
+export const TIPOS: Record<string, string> = { ".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp" };
+
 /** El tipo sale de los primeros bytes: el nombre del archivo puede mentir. */
 export function extensionDe(datos: Buffer): string | null {
   if (datos.subarray(0, 3).toString("hex") === "ffd8ff") return ".jpg";

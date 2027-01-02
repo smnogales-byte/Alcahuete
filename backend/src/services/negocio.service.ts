@@ -49,6 +49,8 @@ export const negocioService = {
     return (await panelDb().$queryRawUnsafe<Negocio[]>(`${SELECCION} AND id = $1`, id))[0] || null;
   },
 
+  activos: () => panelDb().$queryRawUnsafe<Negocio[]>(`${SELECCION} AND activo`),
+
   async exigir(id: string): Promise<Negocio> {
     const negocio = await this.porId(id);
     if (!negocio) throw falla("Negocio no encontrado", 404);

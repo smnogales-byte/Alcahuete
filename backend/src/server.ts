@@ -5,6 +5,7 @@ import { prepararPanel } from "./config/panel";
 import { claveDeSesiones } from "./middleware/auth";
 import { authService } from "./services/auth.service";
 import { directorioService } from "./services/directorio.service";
+import { fotosService } from "./services/fotos.service";
 import { negocioService } from "./services/negocio.service";
 import { superAdminService } from "./services/superAdmin.service";
 
@@ -26,6 +27,7 @@ async function main() {
 
   app.listen(PORT, () => {
     console.log(`✔ API Alcahuete escuchando en http://localhost:${PORT}`);
+    fotosService.retomar().catch((e) => console.error("No se pudo retomar la mejora de fotos:", e));
   });
 }
 

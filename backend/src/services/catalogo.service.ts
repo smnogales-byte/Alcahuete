@@ -17,7 +17,7 @@ const texto = (valor: unknown, largo: number) => (typeof valor === "string" ? va
 const lista = (valor: unknown): any[] => (Array.isArray(valor) ? valor : []);
 
 /** Las fotos de una variante pueden venir como una dirección o como una lista escrita en texto. */
-function fotosDeVariante(imagenUrl: string | null): string[] {
+export function fotosDeVariante(imagenUrl: string | null): string[] {
   const valor = (imagenUrl ?? "").trim();
   if (!valor.startsWith("[")) return valor ? [valor] : [];
   try {
@@ -43,8 +43,8 @@ function leerMedidas(valor: any): Medidas {
   return { nombres, filas };
 }
 
-const normal = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
-const colorDe = ({ color, attributes }: { color: string | null; attributes: unknown }) =>
+export const normal = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
+export const colorDe = ({ color, attributes }: { color: string | null; attributes: unknown }) =>
   texto(color, 40) || texto(Object.entries((attributes ?? {}) as Record<string, unknown>).find(([dato]) => normal(dato) === "color")?.[1], 40);
 
 /** Los primeros catálogos guardaban solo la dirección. */
@@ -56,7 +56,7 @@ const leerDiseno = (valor: any) => Object.fromEntries(
 );
 
 const conFotos = {
-  catalogo: true, publicacion: true, variants: { select: { imagenUrl: true, color: true, attributes: true }, orderBy: { sku: "asc" } },
+  catalogo: true, publicacion: true, fotos: { select: { original: true, mejorada: true } }, variants: { select: { imagenUrl: true, color: true, attributes: true }, orderBy: { sku: "asc" } },
 } satisfies Prisma.ProductInclude;
 
 function fotosDe(producto: Prisma.ProductGetPayload<{ include: typeof conFotos }>) {
@@ -164,8 +164,8 @@ export const catalogoService = {
           },
         }),
       ]);
-      // Las que ya no usa nadie se borran. Las publicadas en Sandav se conservan.
-      const enUso = new Set([...fotos.map((f) => f.direccion), ...disponibles, ...publicadas.flatMap((f) => (f.original ? [f.original] : []))]);
+      // Las que ya no usa nadie se borran. Las publicadas en Sandav y las que subió Bodega se conservan.
+      const enUso = new Set([...fotos.map((f) => f.direccion), ...disponibles, ...producto.fotos.flatMap((f) => [f.original, f.mejorada]), ...publicadas.flatMap((f) => (f.original ? [f.original] : []))]);
       await borrarFotos(guardadas.map((f) => f.direccion).filter((f) => f.startsWith(RUTA_FOTOS) && !enUso.has(f)));
     } catch (e) {
       await borrarFotos(escritas);

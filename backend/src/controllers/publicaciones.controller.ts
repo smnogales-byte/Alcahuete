@@ -2,7 +2,7 @@ import { Request, RequestHandler, Response } from "express";
 import multer from "multer";
 import path from "path";
 import { mejoraFotosService } from "../services/mejoraFotos.service";
-import { CARPETA_FOTOS, extensionDe, publicacionService, Vista, VISTAS } from "../services/publicacion.service";
+import { CARPETA_FOTOS, extensionDe, publicacionService, TIPOS, Vista, VISTAS } from "../services/publicacion.service";
 
 export const responder = (tarea: (req: Request) => Promise<unknown>) => async (req: Request, res: Response) => {
   try {
@@ -24,8 +24,6 @@ export const publicacionesController = {
   }),
   retirar: responder((req) => publicacionService.retirar(req.params.productId, (req as any).user)),
 };
-
-const TIPOS: Record<string, string> = { ".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp" };
 
 /** Devuelve la foto mejorada sin guardarla: una persona la compara y decide si la usa. `exigir` falla si el producto no puede usarla. */
 export const mejorarFotoCon = (exigir: (productId: string) => Promise<void>) => async (req: Request, res: Response) => {

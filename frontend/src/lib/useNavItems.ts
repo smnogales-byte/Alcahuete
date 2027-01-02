@@ -1,6 +1,6 @@
 import {
   LayoutDashboard, Package, Calculator, ShoppingCart, Users, Settings, PieChart, FileText,
-  BarChart3, BookOpen, Clock, ShoppingBag, ShieldAlert, Landmark, TrendingUp, Warehouse, ArrowRightLeft, Eye,
+  BarChart3, BookOpen, Clock, ShoppingBag, ShieldAlert, Landmark, TrendingUp, Warehouse, ArrowRightLeft, Eye, Sparkles,
   type LucideIcon,
 } from 'lucide-react';
 import { useRole } from '@/context/RoleContext';
@@ -23,6 +23,7 @@ const ROLE_NAV_ITEMS: Record<string, NavItem[]> = {
     { name: 'Bodegas', icon: Warehouse, path: '/?tab=bodegas' },
     { name: 'Solicitudes', primary: true, icon: FileText, path: '/?tab=solicitudes' },
     { name: 'Productos', icon: Package, path: '/?tab=productos' },
+    { name: 'Fotos con IA', icon: Sparkles, path: '/?tab=fotos' },
     { name: 'Ventas', primary: true, icon: ShoppingCart, path: '/?tab=ventas' },
     { name: 'Contabilidad', icon: PieChart, path: '/?tab=contabilidad' },
     { name: 'Auditoría', icon: ShieldAlert, path: '/?tab=audit' },

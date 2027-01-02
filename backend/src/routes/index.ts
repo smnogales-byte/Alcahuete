@@ -19,6 +19,7 @@ import {
 import { catalogoService } from "../services/catalogo.service";
 import { publicacionService } from "../services/publicacion.service";
 import { mejorarFotoCon, publicacionesController, recibirFotos, recibirFotosCatalogo, recibirUnaFoto, verFoto } from "../controllers/publicaciones.controller";
+import { fotosController } from "../controllers/fotos.controller";
 import { catalogosController } from "../controllers/catalogos.controller";
 import { recibosController } from "../controllers/recibos.controller";
 import { settingsController } from "../controllers/settings.controller";
@@ -122,6 +123,15 @@ router.get("/catalogos", authMiddleware, requireRole("admin", "ventas"), catalog
 router.get("/catalogos/:productId", authMiddleware, requireRole("admin", "ventas"), catalogosController.ver);
 router.put("/catalogos/:productId", authMiddleware, requireRole("ventas"), recibirFotosCatalogo, volverAlNegocio, catalogosController.guardar);
 router.post("/catalogos/:productId/mejorar", authMiddleware, requireRole("ventas"), recibirUnaFoto, volverAlNegocio, mejorarFotoCon((id) => catalogoService.exigirProducto(id)));
+
+// ── Fotos del celular: Bodega las sube; el administrador las mejora con IA y las aprueba ──
+router.get("/fotos-producto", authMiddleware, requireRole("admin"), fotosController.list);
+router.put("/fotos-producto/automatico", authMiddleware, requireRole("admin"), fotosController.automatico);
+router.post("/fotos-producto/mejorar", authMiddleware, requireRole("admin"), fotosController.mejorar);
+router.post("/fotos-producto/aprobar", authMiddleware, requireRole("admin"), fotosController.aprobar);
+router.get("/fotos-producto/:productId", authMiddleware, requireRole("bodega"), fotosController.deProducto);
+router.post("/fotos-producto/:productId", authMiddleware, requireRole("bodega"), recibirUnaFoto, volverAlNegocio, fotosController.subir);
+router.delete("/fotos-producto/:id", authMiddleware, requireRole("bodega"), fotosController.quitar);
 
 // ── Ventas ──────────────────────────────────────────────────
 router.get("/sales", authMiddleware, salesController.list);

@@ -10,6 +10,7 @@ import { Solicitud, Product, Bodega } from "@/lib/types";
 import ContabilidadDashboard from "./ContabilidadDashboard";
 import BodegasManagementPanel from "./BodegasManagementPanel";
 import { SeccionSandav } from "./PublicarSandav";
+import FotosConIa from "./FotosConIa";
 
 interface StatCardProps {
   label: string;
@@ -463,6 +464,7 @@ export default function AdminDashboard() {
         </div>
       )}
 
+      {activeTab === 'fotos' && <FotosConIa />}
       {activeTab === 'productos' && <SeccionSandav productos={products} />}
       {activeTab === 'productos' && (
          <div className="bg-white dark:bg-zinc-900/50 p-10 rounded-[2.5rem] border border-zinc-100 dark:border-zinc-800 shadow-xl overflow-hidden glass-morphism animate-in fade-in duration-500">

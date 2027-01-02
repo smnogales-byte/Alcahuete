@@ -13,6 +13,7 @@ import { ACCION_MEJORA, fotosMejoradas, negocioService } from "./negocio.service
  * Una IA con otro formato solo necesita otra función en FORMATOS.
  */
 const TIPO = "mejora_ia";
+const ACCION_FALLO = "Falló la mejora de una foto con IA";
 const falla = (mensaje: string, status = 400) => Object.assign(new Error(mensaje), { status });
 
 // Sin nombrar logos, etiquetas ni defectos: al leerlos, los modelos pequeños los dibujan aunque no estén.
@@ -117,7 +118,12 @@ export const mejoraFotosService = {
     return { conectada: true, autorizadas, restantes, nombre: ia.nombre, enEsteEquipo: ia.enEsteEquipo };
   },
 
-  async mejorar(foto: Buffer, tipo: string, usuario: string): Promise<Buffer> {
+  /** Un intento que se cortó al apagar el programa no gasta de las fotos autorizadas. */
+  async devolverIntento(entidad: string) {
+    await prisma.auditLog.updateMany({ where: { tipo: TIPO, accion: ACCION_MEJORA, entidad }, data: { accion: ACCION_FALLO } });
+  },
+
+  async mejorar(foto: Buffer, tipo: string, usuario: string, entidad = "Foto para Sandav"): Promise<Buffer> {
     const ia = conexion();
     if (!ia) throw falla("La IA todavía no está conectada.", 409);
     const autorizadas = await autorizadasAlNegocio();
@@ -126,7 +132,7 @@ export const mejoraFotosService = {
       await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('mejoras_ia'))`;
       if ((await fotosMejoradas(db as any)) >= autorizadas) throw falla("No quedan fotos autorizadas para mejorar con IA. Pide más al super administrador.", 409);
       return db.auditLog.create({
-        data: { usuario, accion: ACCION_MEJORA, entidad: "Foto para Sandav", detalles: `Foto enviada a ${ia.nombre} para mejorarla`, tipo: TIPO },
+        data: { usuario, accion: ACCION_MEJORA, entidad, detalles: `Foto enviada a ${ia.nombre} para mejorarla`, tipo: TIPO },
       });
     });
     try {
@@ -135,11 +141,11 @@ export const mejoraFotosService = {
       // Al cambiar la acción, este intento deja de gastar de las fotos autorizadas.
       console.error("Error al mejorar una foto:", e);
       const apagada = e instanceof TypeError;
-      await prisma.auditLog.update({ where: { id }, data: { accion: "Falló la mejora de una foto con IA" } }).catch(() => {});
+      await prisma.auditLog.update({ where: { id }, data: { accion: ACCION_FALLO } }).catch(() => {});
       if ((e as any)?.status === 503) throw e;
       throw falla(apagada
         ? "La IA no responde. Puede estar apagada. Puedes enviar las fotos originales."
-        : "No se pudo mejorar la foto. Puedes enviar la original o intentarlo otra vez.", 502);
+        : "No se pudo mejorar la foto. Puedes enviar la original o intentarlo otra vez.", apagada ? 503 : 502);
     }
   },
 };

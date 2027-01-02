@@ -18,6 +18,7 @@ model Product {
   attributes ProductAttribute[]
   publicacion PublicacionSandav?
   catalogo    Catalogo?
+  fotos       FotoProducto[]
   createdAt  DateTime  @default(now())
 }
 
@@ -33,6 +34,25 @@ model PublicacionSandav {
   enviadoPor    String
   createdAt     DateTime @default(now())
   actualizadoEn DateTime @updatedAt
+}
+
+/// Fotos tomadas con el celular. Bodega las sube; el administrador las mejora con IA y elige cuál usa el producto.
+/// Mientras no estén aprobadas, el producto no cambia. Ver docs/16-fotos-con-ia.md.
+model FotoProducto {
+  id        String   @id @default(cuid())
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  color     String   @default("") // Vacío: el producto no se separa por color
+  original  String // Nunca se borra después de aprobarla
+  mejorada  String?
+  estado    String   @default("nueva") // nueva, en_cola, mejorando, lista, fallo, aprobada o descartada
+  usada     String? // original o mejorada, al aprobarla
+  aviso     String? // Por qué no se mejoró
+  subidaPor String
+  creadaEn  DateTime @default(now())
+
+  @@index([estado, creadaEn])
+  @@index([productId])
 }
 
 model ProductAttribute {

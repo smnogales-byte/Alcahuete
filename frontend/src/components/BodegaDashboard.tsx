@@ -4,11 +4,12 @@ import { useState, useMemo, useEffect } from 'react';
 import { useSearchParams } from '@/lib/useSearchParams';
 import { useRole } from '@/context/RoleContext';
 import { api } from '@/services/api';
-import { Package, Plus, Search, Tag, DollarSign, Barcode, Printer, Download, ArrowUpRight, AlertTriangle, X, Save, Trash2, FileText, Clock, Image as ImageIcon, Warehouse, Edit2, Send, ArrowRightLeft, Bell, CheckCheck, CheckCircle } from 'lucide-react';
+import { Camera, Package, Plus, Search, Tag, DollarSign, Barcode, Printer, Download, ArrowUpRight, AlertTriangle, X, Save, Trash2, FileText, Clock, Image as ImageIcon, Warehouse, Edit2, Send, ArrowRightLeft, Bell, CheckCheck, CheckCircle } from 'lucide-react';
 import { Product, Variant, ProductAttribute } from '@/lib/types';
 import { columnasDe, datoDe, detalleDeVariante, varianteCoincide } from '@/lib/variantes';
 import CodigosFabrica from './CodigosFabrica';
 import IngresarLote from './IngresarLote';
+import SubirFotos from './SubirFotos';
 import Etiquetas, { type PedidoEtiquetas } from './Etiquetas';
 
 const COLOR_PALETTE = [
@@ -223,6 +224,8 @@ export default function BodegaDashboard() {
   const productoDelLote = products.find(p => p.id === loteDe);
 
   const [codigosDe, setCodigosDe] = useState<{ productId: string; variantId: string } | null>(null);
+  const [fotosDe, setFotosDe] = useState<string | null>(null);
+  const productoDeFotos = products.find(p => p.id === fotosDe);
   const productoConCodigo = products.find(p => p.id === codigosDe?.productId);
   const varianteConCodigo = productoConCodigo?.variants.find(v => v.id === codigosDe?.variantId);
 
@@ -1089,6 +1092,8 @@ export default function BodegaDashboard() {
         <Etiquetas key={etiquetas.filas.map(f => `${f.variante.id}:${f.cantidad}`).join()} pedido={etiquetas} onCerrar={() => setEtiquetas(null)} />
       )}
 
+      {productoDeFotos && <SubirFotos key={productoDeFotos.id} producto={productoDeFotos} onCerrar={() => setFotosDe(null)} />}
+
       {productoDelLote && (
         <IngresarLote key={productoDelLote.id} producto={productoDelLote} bodegaId={bodegaId || undefined} usuario={user?.username || 'bodega'} onCerrar={() => setLoteDe(null)}
           onNuevaVariante={() => { setLoteDe(null); setActiveProductId(productoDelLote.id); setVariantModalOpen(true); }}
@@ -1720,6 +1725,12 @@ export default function BodegaDashboard() {
                       className="px-4 py-2.5 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs font-black hover:bg-zinc-50 transition-all flex items-center gap-2 shadow-sm"
                     >
                       <Printer className="w-4 h-4" /> Etiquetas
+                    </button>}
+                    {p.variants.length > 0 && <button
+                      onClick={() => setFotosDe(p.id)}
+                      className="px-4 py-2.5 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs font-black hover:bg-zinc-50 transition-all flex items-center gap-2 shadow-sm"
+                    >
+                      <Camera className="w-4 h-4" /> Subir fotos
                     </button>}
                     <button
                       onClick={() => { setActiveProductId(p.id); setVariantModalOpen(true); }}

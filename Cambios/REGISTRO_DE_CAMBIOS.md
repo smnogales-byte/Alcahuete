@@ -4,7 +4,23 @@
 > Cada cambio nuevo se agrega al inicio de la tabla con: fecha, quién lo pidió,
 > qué se hizo, archivos tocados y estado.
 
-## Último cambio: 13.8.0 — Escanear productos con la cámara al facturar
+## Último cambio: 13.9.0 — Fotos del celular mejoradas con IA
+
+| Campo | Detalle |
+|-------|---------|
+| **Fecha** | 2027-01-02 |
+| **Solicitado por** | ALEJANDRO |
+| **Descripción** | Bodega sube fotos normales del celular. El administrador de la tienda las mejora con IA y elige cuáles usa el producto. |
+
+- Bodega: botón **Subir fotos** en cada producto, por color. El producto no cambia hasta que el administrador aprueba.
+- Administrador: sección nueva **Fotos con IA**. Puede encender **Mejorar solas las fotos nuevas** o mejorarlas cuando quiera, comparar cada original con la mejorada y aprobar todas juntas. La elección se puede cambiar después.
+- Las fotos hacen fila y la IA sigue aunque se cierre la página o se reinicie el programa.
+- La original siempre se conserva. Cada foto mejorada gasta una de las autorizadas por el super administrador; las que fallan no gastan.
+- Base de datos: una tabla nueva, `FotoProducto`. No cambia las que ya existían. Ver `docs/16-fotos-con-ia.md`.
+
+---
+
+## 13.8.0 — Escanear productos con la cámara al facturar
 
 | Campo | Detalle |
 |-------|---------|
